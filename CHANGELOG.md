@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0
+
+- New: Energy Graph Card with power, energy, battery level, voltage, temperature and your own sensors
+- Day, week, month and year on the card, with arrows for earlier periods, or the dates of the energy date picker
+- Legend with current, lowest, average and highest values, tooltip and table
+
 ## 0.4.0
 
 - Choose the source on the counter, percent, group and all-in-one cards

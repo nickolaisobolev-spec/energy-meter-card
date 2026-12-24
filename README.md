@@ -17,8 +17,20 @@ Every card has its own controls where they are useful. Each can be hidden in the
 | Flow | always shows all | now, day, month, year |
 | Counter | home, grid, solar, export, battery in and out | day, month, year, all time |
 | Percent | battery, load, without grid, solar at home, energy sources | day, month, year, all time, for values that have history |
+| Graph | power, energy, battery level, voltage, temperature, your own sensors | day, week, month, year |
 | Group | your groups | now, day, month, year, all time, for energy sensors |
 | Meter | home, solar, battery, inverter | on the charts |
+
+## Graph card
+
+![Graphs of power, energy, battery level and your own sensors](preview-graph.png)
+
+- Lines, filled lines, steps and bars. Bars are stacked, or side by side if you prefer.
+- What feeds the home is above zero; battery charging and energy sent to the grid are below.
+- Sensors with different units get their own graph on the same time axis, so scales are never mixed.
+- Point at the graph for exact values, tap a name in the legend to hide it, or open the table.
+- Turn on **Follow the energy date picker** to use the dates of Home Assistant's own date picker on the same dashboard.
+- Sensors without long-term statistics can be shown for the last days only.
 
 ## Languages
 
@@ -33,6 +45,7 @@ The cards and their settings follow your Home Assistant language: English and Ru
 | **Energy Flow Card** (`energy-flow-card`) | Live power between solar, battery, grid and home, with any values you choose below |
 | **Energy Counter Card** (`energy-counter-card`) | One kWh counter with cost and a small chart. Choose day, month, year or all time on the card, and step back to earlier periods |
 | **Energy Percent Card** (`energy-gauge-card`) | A ring for battery level, inverter load, share without the grid, solar used at home, energy sources or any sensor |
+| **Energy Graph Card** (`energy-graph-card`) | Lines and bars over time: power, energy, battery level, voltage, temperature or your own sensors |
 | **Energy Group Card** (`energy-group-card`) | Parameters in groups: ready-made or your own, as a list, tiles or tabs |
 | **Energy Meter Card** (`energy-meter-card`) | Everything in one card, with tariffs, three phases and history |
 
@@ -66,6 +79,6 @@ Edit a dashboard, search for **Energy**, add a card and use the form. No YAML is
 
 ## Credits
 
-The way sensors are matched by their internal ID follows [EyeBond Local Card](https://github.com/groove-max/ha-eybond-local-card) by groove-max (MIT). The code and design here are written separately.
+The way sensors are matched by their internal ID follows [EyeBond Local Card](https://github.com/groove-max/ha-eybond-local-card) by groove-max (MIT). Ideas for the graph card come from [Energy Custom Graph](https://github.com/Thyraz/energy-custom-graph) by Thyraz (MIT) and [Mini Graph Card](https://github.com/kalkih/mini-graph-card) by kalkih (MIT). The code and design here are written separately.
 
 This project is not affiliated with EyeBond, Sandisolar or Home Assistant.

@@ -1,17 +1,67 @@
 /*
  * energy-meter-card - energy cards for Home Assistant: overview, power flow,
- * counters, percentage rings and parameter groups in one file
+ * counters, percentage rings, graphs and parameter groups in one file
  *
  * Install with HACS (custom repository, type Dashboard), or see README.md.
  * Everything is set in the visual editor. Pick an EyeBond Local inverter as
  * `device` to fill in all sensors, or choose sensors one by one. A sensor chosen
  * by hand always wins over the automatic one.
  */
-const VERSION = "0.4.0";
+const VERSION = "0.5.0";
 
 // Texts are written in English in the code. Other languages are looked up here by
 // the English text; a missing text stays English. To add a language, add a block.
 const TEXTS = { ru: {
+  "Week": "Неделя",
+  "This week": "Эта неделя",
+  "Graph": "График",
+  "Sensor": "Датчик",
+  "Name": "Название",
+  "Style": "Вид",
+  "Line": "Линия",
+  "Filled line": "Линия с заливкой",
+  "Steps": "Ступени",
+  "Bars": "Столбцы",
+  "Color": "Цвет",
+  "Blue": "Синий",
+  "Amber": "Янтарный",
+  "Green": "Зелёный",
+  "Violet": "Фиолетовый",
+  "Pink": "Розовый",
+  "Gray": "Серый",
+  "Value": "Значение",
+  "Average": "Среднее",
+  "Lowest": "Наименьшее",
+  "Highest": "Наибольшее",
+  "Change (for counters)": "Прирост (для счётчиков)",
+  "Show below zero": "Показывать ниже нуля",
+  "Axis and look": "Оси и вид",
+  "Automatic": "Автоматически",
+  "5 minutes": "5 минут",
+  "Hours": "Часы",
+  "Days": "Дни",
+  "Months": "Месяцы",
+  "Your own sensors": "Свои датчики",
+  "Follow the energy date picker": "Следовать выбору дат энергии",
+  "Needs the energy date picker card on the same dashboard.": "Нужна карточка выбора дат энергии на той же панели.",
+  "Detail": "Детализация",
+  "Lowest value on the axis": "Минимум оси",
+  "Highest value on the axis": "Максимум оси",
+  "Graph height": "Высота графика",
+  "Bars side by side, not stacked": "Столбцы рядом, а не друг на друге",
+  "Straight lines, no smoothing": "Прямые линии, без сглаживания",
+  "Hide legend": "Скрыть легенду",
+  "Hide min, average, max and total": "Скрыть мин., среднее, макс. и итог",
+  "Hide table button": "Скрыть кнопку таблицы",
+  "Show or hide": "Показать или скрыть",
+  "Min": "Мин.",
+  "Avg": "Сред.",
+  "Max": "Макс.",
+  "No data for {x} in this period.": "Нет данных за этот период: {x}.",
+  "Nothing selected.": "Ничего не выбрано.",
+  "Energy Graph Card": "Энергия: график",
+  "Power, energy, battery or any sensors over time": "Мощность, энергия, батарея или любые датчики за период",
+  "Your own list of sensors. Choose \"Your own sensors\" above to show it first.": "Свой список датчиков. Выберите «Свои датчики» выше.",
   "Now": "Сейчас",
   "Hide source selection": "Скрыть выбор источника",
   "Source": "Источник",
@@ -1350,12 +1400,16 @@ const select = (name, options, multiple) => ({
 const DEVICE = { name: "device", selector: { device: { filter: [{ integration: "eybond_local" }] } } };
 const section = (title, icon, schema) => ({ type: "expandable", name: title, title: tr(title), icon, flatten: true, schema });
 const NEW_LABELS = {
+  series: "Your own sensors", follow_energy: "Follow the energy date picker", detail: "Detail", y_min: "Lowest value on the axis", y_max: "Highest value on the axis",
+  height: "Graph height", side_by_side: "Bars side by side, not stacked", sharp: "Straight lines, no smoothing", hide_legend: "Hide legend",
+  hide_stats: "Hide min, average, max and total", hide_table: "Hide table button",
   metric: "What to show", entity: "Or choose any sensor", period: "Period", icon: "Icon", offset: "Add to the total (kWh)",
   hide_chart: "Hide small chart", hide_period: "Hide period buttons", hide_source: "Hide source selection", hide_motion: "Turn off moving dots", params: "Values under the diagram",
   min: "Value at 0%", max: "Value at 100%", low: "Warn below (%)", high: "Warn above (%)",
   presets: "Ready-made groups from the inverter", groups: "Your own groups", view: "Layout", price: "Price per kWh (number or entity id)",
 };
 const NEW_HELP = {
+  series: "Your own list of sensors. Choose \"Your own sensors\" above to show it first.", follow_energy: "Needs the energy date picker card on the same dashboard.",
   device: "The card finds the sensors by itself.", entity: "Replaces the choice above.",
   offset: "Use it to match the number on your real meter.", price: "Shows the cost. Type a number, for example 6.5, or a sensor such as sensor.price",
   params: "Pick any sensors, in the order you want.",
@@ -1455,13 +1509,14 @@ class SmallCard extends EnergyBase {
     return { period, back, range, step, from, ready, error, sum, name };
   }
 
+  _earlier(w) { return this._statIds().some((id) => this._stats?.[id]?.month[0]?.t < +w.from); }
+
   _periodBar(w) {
     if (this._config.hide_period) return "";
-    const names = { now: "Now", today: "Day", month: "Month", year: "Year", total: "All" };
-    const starts = this._statIds().map((id) => this._stats?.[id]?.month[0]?.t).filter(Boolean), first = Math.min(...starts);
+    const names = { now: "Now", today: "Day", week: "Week", month: "Month", year: "Year", total: "All" };
     const move = (n, icon, text, off) => `<button data-move="${n}" aria-label="${tr(text)}" title="${tr(text)}" ${off ? "disabled" : ""}><ha-icon icon="${icon}"></ha-icon></button>`;
     return `<div class="pick">${this._periods.map((k) => `<button data-period="${k}" aria-pressed="${k === w.period}">${tr(names[k])}</button>`).join("")}</div>${
-      w.period === "now" ? "" : `<div class="step">${w.period === "total" ? `<span>${w.name}</span>` : `${move(1, "mdi:chevron-left", "Earlier", !starts.length || +w.from <= first)}<span>${esc(w.name)}</span>${move(-1, "mdi:chevron-right", "Later", !w.back)}`}</div>`}`;
+      w.period === "now" ? "" : `<div class="step">${w.period === "total" ? `<span>${w.name}</span>` : `${move(1, "mdi:chevron-left", "Earlier", !this._earlier(w))}<span>${esc(w.name)}</span>${move(-1, "mdi:chevron-right", "Later", !w.back)}`}</div>`}`;
   }
 
   // options: { value: label }. Returns "" when there is nothing to choose.
@@ -1838,11 +1893,508 @@ class EnergyGroupCard extends SmallCard {
   }
 }
 
+// ---------- graph ----------
+
+// Ready-made graphs: sensors by card option. sign -1 turns the value over, so
+// that everything feeding the home is above zero and everything leaving is below.
+const GRAPHS = {
+  power: ["Power", [
+    ["solar_power", "Solar", "sun", "area"], ["battery_power", "Battery", "bat", "line", -1, ["Discharging", "Charging"]],
+    ["power", "Grid", "grid", "line", 1, ["Importing", "Exporting"]], ["load_power", "Home", "ink", "line"]]],
+  energy: ["Energy", [
+    ["solar_energy", "Solar", "sun", "bar"], ["battery_discharge_energy", "Out of the battery", "bat", "bar"], ["energy", "From the grid", "grid", "bar"],
+    ["battery_charge_energy", "Into the battery", "bat", "bar", -1], ["export_energy", "Sent to the grid", "grid", "bar", -1]]],
+  level: ["Battery level", [["battery_level", "Battery level", "bat", "area"]]],
+  voltage: ["Voltage", [["voltage", "Grid voltage", "grid", "line"], ["output_voltage", "Output voltage", "sun", "line"], ["battery_voltage", "Battery voltage", "bat", "line"]]],
+  temperature: ["Temperature", [["inverter_temperature", "Inverter", "s1", "line"], ["dcdc_temperature", "DC converter", "s2", "line"]]],
+};
+const GRAPH_COLORS = { s1: "Blue", s2: "Amber", s3: "Green", s4: "Violet", s5: "Pink", ink: "Gray" };
+const GRAPH_ORDER = Object.keys(GRAPH_COLORS);
+const GRAPH_PERIODS = { today: "Today", week: "This week", month: "This month", year: "This year" };
+const STEP_MS = { "5minute": 300e3, hour: HOUR, day: 24 * HOUR, month: 30 * 24 * HOUR };
+
+const GRAPH_CSS = `
+:host { --s4:#7560c0; --s5:#d0688a; --ink3:#7a7a7a; }
+:host([dark]) { --s4:#8a78d8; --s5:#c65f86; --ink3:#a0a0a0; }
+.graph { position:relative; margin-top:12px; touch-action:pan-y; }
+.graph svg { display:block; width:100%; overflow:visible; }
+.graph svg:focus-visible { outline:2px solid var(--s1); outline-offset:2px; border-radius:4px; }
+.graph text { font-size:11px; fill:var(--ink2); }
+.graph .g { stroke:var(--line); stroke-width:1; }
+.graph .zero { stroke:var(--ink2); stroke-width:1; opacity:.5; }
+.graph .l { fill:none; stroke-width:2; stroke-linejoin:round; stroke-linecap:round; }
+.graph .hair { stroke:var(--ink2); stroke-width:1; stroke-dasharray:3 3; }
+.graph .tip { bottom:auto; top:0; max-width:90%; }
+.graph .tip div { display:flex; align-items:center; gap:2px; }
+.graph .tip div b { display:inline; margin-left:auto; padding-left:12px; font-size:12px; }
+.wait { opacity:.4; }
+.legend2 { margin-top:8px; }
+.legend2 td,.legend2 th { padding:4px 0 4px 8px; }
+.legend2 button { display:flex; align-items:center; min-height:28px; margin-left:-6px; padding:2px 6px; color:var(--ink); text-align:left; font-size:13px; }
+.legend2 button[aria-pressed=true] { background:none; font-weight:400; }
+.legend2 button[aria-pressed=false] { opacity:.45; text-decoration:line-through; }
+.foot { display:flex; justify-content:flex-end; margin:4px -8px -8px 0; }
+.scroll { max-height:320px; overflow:auto; }
+`;
+
+// Smooth line through the points that never rises above or dips below them.
+function smoothPath(p) {
+  const n = p.length;
+  if (n < 3) return p.map(([x, y], i) => `${i ? "L" : "M"}${x},${y}`).join("");
+  const s = [], m = [];
+  for (let i = 0; i < n - 1; i++) s.push((p[i + 1][1] - p[i][1]) / ((p[i + 1][0] - p[i][0]) || 1));
+  for (let i = 0; i < n; i++) {
+    const a = s[i - 1], b = s[i];
+    m.push(i === 0 ? b : i === n - 1 ? a : a * b <= 0 ? 0 : (2 * a * b) / (a + b));
+  }
+  let d = `M${p[0][0]},${p[0][1]}`;
+  for (let i = 0; i < n - 1; i++) {
+    const h = (p[i + 1][0] - p[i][0]) / 3, f = (v) => v.toFixed(1);
+    d += `C${f(p[i][0] + h)},${f(p[i][1] + m[i] * h)} ${f(p[i + 1][0] - h)},${f(p[i + 1][1] - m[i + 1] * h)} ${f(p[i + 1][0])},${f(p[i + 1][1])}`;
+  }
+  return d;
+}
+
+class EnergyGraphCard extends SmallCard {
+  constructor() {
+    super();
+    this._off = new Set();
+    this._size = new ResizeObserver(() => {
+      const width = this._el?.("body")?.clientWidth;
+      if (width && width !== this._width) { this._width = width; this._render(); }
+    });
+  }
+
+  static getStubConfig(hass) { return { device: findInverter(hass) || "", metric: "power", period: "today" }; }
+
+  static getConfigForm() {
+    return form([
+      text("title"), DEVICE, select("metric", { ...Object.fromEntries(Object.entries(GRAPHS).map(([k, v]) => [k, v[0]])), own: "Your own sensors" }),
+      { name: "series", selector: { object: { multiple: true, label_field: "entity", fields: {
+        entity: { label: tr("Sensor"), required: true, selector: { entity: { filter: { domain: ["sensor", "number", "input_number"] } } } },
+        name: { label: tr("Name"), selector: { text: {} } },
+        type: { label: tr("Style"), selector: select("", { line: "Line", area: "Filled line", step: "Steps", bar: "Bars" }).selector },
+        color: { label: tr("Color"), selector: select("", GRAPH_COLORS).selector },
+        stat: { label: tr("Value"), selector: select("", { mean: "Average", min: "Lowest", max: "Highest", change: "Change (for counters)" }).selector },
+        negative: { label: tr("Show below zero"), selector: { boolean: {} } },
+      } } } },
+      select("period", GRAPH_PERIODS), flag("follow_energy"),
+      section(tr("Axis and look"), "mdi:chart-line", [
+        select("detail", { auto: "Automatic", "5minute": "5 minutes", hour: "Hours", day: "Days", month: "Months" }),
+        ...["y_min", "y_max"].map((name) => ({ name, selector: { number: { step: "any", mode: "box" } } })),
+        { name: "height", selector: { number: { min: 80, max: 600, step: 10, mode: "box", unit_of_measurement: "px" } } },
+        flag("side_by_side"), flag("sharp"),
+      ]),
+      section(tr("Buttons on the card"), "mdi:gesture-tap-button", [flag("hide_source"), flag("hide_period"), flag("hide_legend"), flag("hide_stats"), flag("hide_table")]),
+    ]);
+  }
+
+  setConfig(config) {
+    if (config?.series && !Array.isArray(config.series)) throw new Error("series must be a list");
+    super.setConfig(config);
+  }
+
+  getCardSize() { return 6; }
+  getGridOptions() { return { columns: 12, min_columns: 6 }; }
+  get _periods() { return ["today", "week", "month", "year"]; }
+  _watched(c) { return [...super._watched(c), ...(c.series || []).map((x) => x?.entity).filter(Boolean)]; }
+  _earlier() { return true; }
+
+  _build() {
+    super._build();
+    const style = document.createElement("style");
+    style.textContent = GRAPH_CSS;
+    this.shadowRoot.append(style);
+    const card = this.shadowRoot.querySelector("ha-card");
+    this._size.disconnect();
+    this._size.observe(card);
+    const at = (e) => {
+      const svg = e.target.closest?.(".graph svg");
+      if (svg) this._hover(e.clientX - svg.getBoundingClientRect().left);
+    };
+    card.addEventListener("pointermove", at);
+    card.addEventListener("pointerdown", at);
+    card.addEventListener("pointerout", (e) => { if (!e.relatedTarget?.closest?.(".graph")) this._hover(null); });
+    card.addEventListener("focusout", () => this._hover(null));
+    card.addEventListener("keydown", (e) => {
+      if (!e.target.matches?.(".graph svg") || !["ArrowLeft", "ArrowRight", "Escape"].includes(e.key)) return;
+      e.preventDefault();
+      if (e.key === "Escape") { this._hover(null); return; }
+      const times = this._times || [], now = times.indexOf(this._at);
+      const next = now < 0 ? times.length - 1 : Math.max(0, Math.min(times.length - 1, now + (e.key === "ArrowLeft" ? -1 : 1)));
+      if (times.length) this._hover(this._x(times[next]));
+    });
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+    if (this._el) this._size.observe(this.shadowRoot.querySelector("ha-card"));
+    if (this._raw?.follow_energy) this._follow();
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this._size.disconnect();
+    clearTimeout(this._wait);
+    this._unfollow?.();
+    this._unfollow = null;
+  }
+
+  // The energy date picker keeps its dates in a collection on the connection.
+  _follow(tries = 0) {
+    clearTimeout(this._wait);
+    if (this._unfollow || !this._config?.follow_energy || !this.isConnected) return;
+    const link = this._hass?.connection, key = this._config.collection_key;
+    const found = link && (key ? link[`_${key}`] : link[`_energy_${this._hass.panelUrl}`] || link._energy);
+    if (!found?.subscribe) {
+      this._wait = setTimeout(() => this._follow(tries + 1), tries < 50 ? 200 : 5000);
+      return;
+    }
+    this._unfollow = found.subscribe((data) => {
+      if (!data?.start) return;
+      this._dates = { from: new Date(data.start), to: data.end ? new Date(data.end) : new Date() };
+      this._render();
+      this._load();
+    });
+  }
+
+  _press(btn) {
+    const { series } = btn.dataset;
+    if (series) {
+      this._off.has(series) ? this._off.delete(series) : this._off.add(series);
+      this._render();
+      this.shadowRoot.querySelector(`[data-series="${series}"]`)?.focus();
+    } else if ("table" in btn.dataset) {
+      this._table = !this._table;
+      this._render();
+      this.shadowRoot.querySelector("[data-table]")?.focus();
+    } else {
+      super._press(btn);
+      this._load();
+    }
+  }
+
+  _pickSource(value) {
+    this._off.clear();
+    super._pickSource(value);
+    this._load();
+  }
+
+  get _metric() {
+    const known = (m) => m && (GRAPHS[m] || m === "own") && m;
+    return known(this._source) || this._configured;
+  }
+  get _configured() {
+    const c = this._config;
+    return (GRAPHS[c.metric] || c.metric === "own") ? c.metric : c.series?.length ? "own" : "power";
+  }
+
+  _series(metric = this._metric) {
+    const c = this._config;
+    if (metric !== "own")
+      return GRAPHS[metric][1].filter(([k]) => c[k]).map(([k, name, color, type, sign = 1, words]) => {
+        const flip = (k === "battery_power" && c.battery_invert) || (k === "power" && c.grid_invert) ? -1 : 1;
+        return { key: k, id: c[k], name: tr(name), color: `var(--${color === "ink" ? "ink3" : color})`, type, sign: sign * flip, words, stat: type === "bar" ? "change" : "mean", faint: type === "bar" && sign < 0 };
+      });
+    return (c.series || []).filter((x) => x?.entity).map((x, i) => {
+      const a = this._hass.states[x.entity]?.attributes || {}, counter = ["total", "total_increasing"].includes(a.state_class);
+      const stat = x.stat || (counter ? "change" : "mean"), color = x.color || GRAPH_ORDER[i % GRAPH_ORDER.length];
+      return { key: `own${i}`, id: x.entity, name: x.name || this._name(x.entity, { period: "past" }), color: GRAPH_COLORS[color] ? `var(--${color === "ink" ? "ink3" : color})` : esc(color),
+        type: x.type || (stat === "change" ? "bar" : "line"), sign: x.negative ? -1 : 1, stat, dash: !x.color && i >= GRAPH_ORDER.length };
+    });
+  }
+
+  _unit(id) {
+    const a = this._hass.states[id]?.attributes || {};
+    return a.device_class === "energy" ? "kWh" : a.device_class === "power" ? "kW" : a.unit_of_measurement || "";
+  }
+
+  // Current value in the units of the graph.
+  _live(id) {
+    const unit = this._unit(id), n = this._num(id);
+    return !n ? null : unit === "kW" ? this._watts(id) / 1000 : n.v;
+  }
+
+  _firstDay() {
+    const set = this._hass.locale?.first_weekday;
+    const days = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"].indexOf(set);
+    if (days >= 0) return days;
+    const l = new Intl.Locale(this._lang);
+    return ((l.getWeekInfo?.() || l.weekInfo)?.firstDay ?? 1) % 7;
+  }
+
+  // Limits and name of the period on screen.
+  _view() {
+    if (this._config.follow_energy && this._dates) {
+      const { from, to } = this._dates, days = (to - from) / (24 * HOUR), o = { day: "numeric", month: "short", year: "numeric" };
+      const name = days <= 1.1 ? this._date(from, o) : new Intl.DateTimeFormat(this._lang, o).formatRange(from, to);
+      return { period: days <= 1.1 ? "today" : days <= 8 ? "week" : days <= 62 ? "month" : "year", back: from <= Date.now() && to >= Date.now() ? 0 : 1, from, to: new Date(+to + 1), name, picked: true };
+    }
+    const period = this._shown, back = this._back, n = new Date(), [y, m, d] = [n.getFullYear(), n.getMonth(), n.getDate()];
+    const start = (b) => period === "today" ? new Date(y, m, d - b) : period === "week" ? new Date(y, m, d - ((n.getDay() - this._firstDay() + 7) % 7) - 7 * b)
+      : period === "month" ? new Date(y, m - b, 1) : new Date(y - b, 0, 1);
+    const from = start(back), to = start(back - 1), full = { day: "numeric", month: "short", year: "numeric" };
+    const name = !back ? tr(GRAPH_PERIODS[period]) : period === "week" ? new Intl.DateTimeFormat(this._lang, full).formatRange(from, new Date(+to - HOUR))
+      : this._date(from, period === "today" ? full : period === "month" ? { month: "long", year: "numeric" } : { year: "numeric" });
+    return { period, back, from, to, name };
+  }
+
+  _step(type, v) {
+    const auto = { today: ["5minute", "hour"], week: ["hour", "day"], month: ["hour", "day"], year: ["day", "month"] }[v.period][type === "bar" ? 1 : 0];
+    let step = this._config.detail && this._config.detail !== "auto" ? this._config.detail : auto;
+    if (STEP_MS[step] > (v.to - v.from) / 2 || (step === "5minute" && v.period !== "today" && v.period !== "week")) step = auto;
+    // Home Assistant keeps 5-minute values for about ten days.
+    return step === "5minute" && Date.now() - v.from > 9 * 24 * HOUR ? "hour" : step;
+  }
+
+  _dataKey(series, v) { return JSON.stringify([series.map((s) => [s.id, s.stat, s.type]), +v.from, +v.to, this._config.detail]); }
+
+  async _load() {
+    if (!this._hass || !this._config) return;
+    if (this._config.follow_energy && !this._unfollow) this._follow();
+    const series = this._series();
+    if (!series.length) return;
+    const v = this._view(), key = this._dataKey(series, v), run = ++this._run, points = {}, now = Date.now();
+    const ask = (step, ids, start, end) => this._hass.callWS({
+      type: "recorder/statistics_during_period", start_time: new Date(start).toISOString(), end_time: new Date(end).toISOString(),
+      statistic_ids: ids, period: step, types: ["mean", "min", "max", "change"], units: { energy: "kWh", power: "kW" },
+    });
+    let error = null;
+    try {
+      await Promise.all([...new Set(series.map((s) => this._step(s.type, v)))].map(async (step) => {
+        const mine = series.filter((s) => this._step(s.type, v) === step), ids = [...new Set(mine.map((s) => s.id))];
+        const live = now >= v.from && now < v.to && step !== "5minute";
+        const [main, five] = await Promise.all([ask(step, ids, v.from, v.to), live ? ask("5minute", ids, Math.max(+v.from, now - 3 * HOUR), now) : {}]);
+        // Finished hours arrive with a delay; 5-minute values fill the time until then.
+        const hours = live && step !== "hour" ? await ask("hour", ids, Math.max(+v.from, now - 3 * HOUR), now) : main;
+        for (const s of mine) {
+          const list = (main[s.id] || []).filter((r) => r[s.stat] != null).map((r) => ({ t: +new Date(r.start), end: +new Date(r.end), v: r[s.stat], lo: s.stat === "mean" ? r.min : null, hi: s.stat === "mean" ? r.max : null }));
+          const last = (hours[s.id] || []).at(-1), tail = (five[s.id] || []).filter((r) => r[s.stat] != null && +new Date(r.start) >= (last ? +new Date(last.end) : 0));
+          if (tail.length && s.stat === "change") {
+            const sum = tail.reduce((a, r) => a + r.change, 0), n = new Date(now), [y, m, d] = [n.getFullYear(), n.getMonth(), n.getDate()];
+            const at = +(step === "hour" ? new Date(y, m, d, n.getHours()) : step === "day" ? new Date(y, m, d) : new Date(y, m, 1)), old = list.find((r) => r.t === at);
+            if (old) old.v += sum; else list.push({ t: at, end: at + STEP_MS[step], v: sum });
+          } else if (tail.length && step === "hour") {
+            const val = tail.map((r) => r[s.stat]), t = +new Date(tail[0].start);
+            list.push({ t, end: now, v: s.stat === "min" ? Math.min(...val) : s.stat === "max" ? Math.max(...val) : val.reduce((a, b) => a + b, 0) / val.length });
+          }
+          points[s.key] = { step, list };
+        }
+      }));
+      // Sensors without long-term statistics still have a few days of plain history.
+      const bare = series.filter((s) => !points[s.key].list.length && s.type !== "bar");
+      if (bare.length && now - v.from < 10 * 24 * HOUR && v.from < now) {
+        const res = await this._hass.callWS({ type: "history/history_during_period", start_time: v.from.toISOString(), end_time: new Date(Math.min(+v.to, now)).toISOString(),
+          entity_ids: [...new Set(bare.map((s) => s.id))], minimal_response: true, no_attributes: true });
+        for (const s of bare) {
+          const size = STEP_MS[points[s.key].step], boxes = new Map(), k = this._unit(s.id) === "kW" && this._num(s.id)?.unit === "W" ? 0.001 : 1;
+          for (const r of res[s.id] || []) {
+            const n = parseFloat(r.s), t = Math.floor(((r.lu ?? r.lc) * 1000) / size) * size;
+            if (Number.isFinite(n)) boxes.set(t, [...(boxes.get(t) || []), n * k]);
+          }
+          points[s.key].list = [...boxes].map(([t, a]) => ({ t, end: t + size, v: s.stat === "min" ? Math.min(...a) : s.stat === "max" ? Math.max(...a) : a.reduce((x, z) => x + z, 0) / a.length }));
+          points[s.key].plain = true;
+        }
+      }
+    } catch (e) {
+      error = e?.message || String(e);
+    }
+    if (run !== this._run) return;
+    if (error && this._data?.key === key && !this._data.error) error = null;
+    else this._data = { key, points, error };
+    this._render();
+  }
+
+  _show(s, v, digits) {
+    if (v == null) return "–";
+    const unit = this._unit(s.id);
+    if (unit === "kW") return this._power(v * 1000).join(" ");
+    return `${unit === "kWh" ? this._kwh(v) : this._f(v, digits ?? (Math.abs(v) >= 1000 ? 0 : unit === "Hz" ? 2 : 1))} ${esc(tr(unit))}`.trim();
+  }
+
+  // Value with a word instead of a minus where the direction has a name.
+  _said(s, v) {
+    if (v == null) return "–";
+    if (!s.words) return this._show(s, Math.abs(v) < 1e-9 ? 0 : s.faint ? Math.abs(v) : v);
+    return `${this._show(s, Math.abs(v))}${Math.abs(v) < 0.01 ? "" : ` ${tr(v > 0 ? s.words[0] : s.words[1]).toLowerCase()}`}`;
+  }
+
+  _render() {
+    const c = this._config, metric = this._metric, series = this._series(metric), v = this._view(), names = {};
+    for (const [k, g] of Object.entries(GRAPHS)) if (this._series(k).length) names[k] = tr(g[0]);
+    if (c.series?.length) names.own = tr("Your own sensors");
+    if (c.title && (names[this._configured] || !Object.keys(names).length)) names[this._configured] = tr(c.title);
+    const pick = this._sourcePick(names, metric), bar = v.picked ? "" : this._periodBar(v);
+    const head = `<div class="top">${pick || `<div class="title">${esc(names[metric] || tr(c.title || "Graph"))}</div>`}</div>${bar || `<div class="muted" style="margin-top:8px">${esc(v.name)}</div>`}`;
+    if (!series.length) { this._paint(head, this._empty()); return; }
+    const key = this._dataKey(series, v), fresh = this._data?.key === key;
+    if (!fresh && !this._data) { this._paint(head, `<div class="note">${tr("Loading")}</div>`); return; }
+    if (!fresh) { this._el("body").firstElementChild?.classList.add("wait"); this._paint(head, this._bodyHtml ?? ""); return; }
+    if (this._data.error) { this._paint(head, `<div class="note">${tr("Could not load history: {x}", { x: esc(this._data.error) })}</div>`); return; }
+
+    const now = Date.now(), current = now >= v.from && now < v.to;
+    const all = series.map((s) => {
+      const d = this._data.points[s.key] || { step: "hour", list: [] };
+      const list = d.list.map((p) => {
+        const a = (p.lo ?? p.v) * s.sign, b = (p.hi ?? p.v) * s.sign;
+        return { ...p, v: p.v * s.sign, lo: Math.min(a, b), hi: Math.max(a, b) };
+      });
+      const live = this._live(s.id);
+      if (current && s.type !== "bar" && live != null && list.length) list.push({ t: now, end: now, v: live * s.sign, lo: live * s.sign, hi: live * s.sign });
+      return { ...s, step: d.step, list };
+    });
+    const none = all.filter((s) => !s.list.length);
+    this._drawn = { all: all.filter((s) => !this._off.has(s.key) && s.list.length), v };
+    const table = this._table && !c.hide_table;
+    const body = `<div class="${table ? "scroll" : ""}">${table ? this._asTable(all, v) : none.length === all.length ? "" : this._chart(this._drawn.all, v)}</div>
+      ${c.hide_legend || none.length === all.length ? "" : this._legend(all, current)}
+      ${none.length ? `<div class="note">${tr("No data for {x} in this period.", { x: none.map((s) => esc(s.name)).join(", ") })}</div>` : ""}
+      ${c.hide_table || none.length === all.length ? "" : `<div class="foot"><button data-table aria-pressed="${!!table}">${tr("Table")}</button></div>`}`;
+    this._paint(head, body);
+    this._el("body").firstElementChild?.classList.remove("wait");
+    if (this._last != null) this._hover(this._last);
+  }
+
+  _legend(all, current) {
+    const c = this._config, bars = all.filter((s) => s.stat === "change"), lines = all.filter((s) => s.stat !== "change");
+    const name = (s) => `<button data-series="${s.key}" aria-pressed="${!this._off.has(s.key)}" title="${tr("Show or hide")}"><i class="dot" style="background:${s.color};${s.faint ? "opacity:.5" : ""}"></i>${esc(s.name)}</button>`;
+    const val = (s, f, k = "v") => { const a = s.list.map((p) => p[k]); return a.length ? this._show(s, f(a)) : "–"; };
+    const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length, stats = !c.hide_stats;
+    const block = (list, heads, cells) => list.length ? `<table class="legend2">${heads.length ? `<tr><th></th>${heads.map((h) => `<th>${tr(h)}</th>`).join("")}</tr>` : ""}${
+      list.map((s) => `<tr><td>${name(s)}</td>${cells(s).map((x) => `<td>${x}</td>`).join("")}</tr>`).join("")}</table>` : "";
+    return block(lines, stats ? [...(current ? ["Now"] : []), "Min", "Avg", "Max"] : [], (s) => stats ? [
+      ...(current ? [this._show(s, this._live(s.id) == null ? null : this._live(s.id) * s.sign)] : []),
+      val(s, (a) => Math.min(...a), "lo"), val(s, avg), val(s, (a) => Math.max(...a), "hi")] : [])
+      + block(bars, stats ? ["Total"] : [], (s) => stats ? [val(s, (a) => Math.abs(a.reduce((x, y) => x + y, 0)))] : []);
+  }
+
+  _label(t, step, v) {
+    const o = step === "month" ? { month: "long", year: "numeric" } : step === "day" ? { weekday: "short", day: "numeric", month: "short" }
+      : v.period === "today" ? { hour: "2-digit", minute: "2-digit" } : { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" };
+    return this._date(t, o);
+  }
+
+  _asTable(all, v) {
+    const step = this._step("bar", v), boxes = new Map();
+    const start = (t) => { const d = new Date(t), a = [d.getFullYear(), d.getMonth(), d.getDate()]; return +(step === "month" ? new Date(a[0], a[1], 1) : step === "day" ? new Date(...a) : new Date(...a, d.getHours())); };
+    all.forEach((s, i) => s.list.forEach((p) => {
+      const t = start(p.t);
+      if (!boxes.has(t)) boxes.set(t, all.map(() => []));
+      boxes.get(t)[i].push(p.v);
+    }));
+    const cell = (s, a) => (!a.length ? "–" : this._show(s, s.stat === "change" ? Math.abs(a.reduce((x, y) => x + y, 0)) : a.reduce((x, y) => x + y, 0) / a.length));
+    return `<table><tr><th>${tr("Period")}</th>${all.map((s) => `<th>${esc(s.name)}</th>`).join("")}</tr>${[...boxes].sort((a, b) => b[0] - a[0]).map(([t, row]) =>
+      `<tr><td>${esc(this._label(t, step, v))}</td>${all.map((s, i) => `<td>${cell(s, row[i])}</td>`).join("")}</tr>`).join("")}</table>`;
+  }
+
+  _xTicks(v) {
+    const out = [], n = new Date(v.from), a = [n.getFullYear(), n.getMonth(), n.getDate()], days = Math.round((v.to - v.from) / (24 * HOUR));
+    if (v.period === "today") for (let h = 0; h < 24; h += 6) out.push([new Date(...a, h), { hour: "2-digit", minute: "2-digit" }]);
+    else if (v.period === "week") for (let i = 0; i < days; i++) out.push([new Date(a[0], a[1], a[2] + i), { weekday: "short" }, 0.5]);
+    else if (v.period === "month") for (let i = 0; i < days; i += Math.ceil(days / 5)) out.push([new Date(a[0], a[1], a[2] + i), { day: "numeric", month: "short" }]);
+    else for (let i = 0, t; (t = new Date(a[0], a[1] + i, 1)) < v.to; i++) out.push([t, { month: "narrow" }, 15]);
+    return out.map(([t, o, mid = 0]) => [+t, this._date(t, o), +t + mid * 24 * HOUR]);
+  }
+
+  // One panel per unit, on a shared time axis: two scales are never mixed.
+  _chart(all, v) {
+    const c = this._config, W = this._width || this._el("body").clientWidth || 400, L = 44, R = 6;
+    const units = [...new Set(all.map((s) => this._unit(s.id)))], H = Number(c.height) || (units.length > 1 ? 120 : 180);
+    const x = (t) => L + ((t - v.from) / (v.to - v.from)) * (W - L - R);
+    this._x = x;
+    this._times = [...new Set(all.flatMap((s) => s.list.map((p) => p.t)))].sort((a, b) => a - b);
+    this._panels = [];
+    if (!all.length) return `<div class="note">${tr("Nothing selected.")}</div>`;
+    let top = 28, svg = "";
+    for (const unit of units) {
+      const list = all.filter((s) => this._unit(s.id) === unit), bars = list.filter((s) => s.type === "bar"), lines = list.filter((s) => s.type !== "bar");
+      const stacks = new Map(), side = c.side_by_side;
+      bars.forEach((s, i) => s.list.forEach((p) => {
+        const k = stacks.get(p.t) || { up: 0, down: 0, end: p.end, items: [] };
+        const base = side ? 0 : p.v >= 0 ? k.up : k.down;
+        k.items.push({ s, i, a: base, b: base + p.v });
+        if (!side) p.v >= 0 ? (k.up += p.v) : (k.down += p.v);
+        stacks.set(p.t, k);
+      }));
+      const vals = [...lines.flatMap((s) => s.list.map((p) => p.v)), ...[...stacks.values()].flatMap((k) => k.items.map((q) => q.b))];
+      let lo = Math.min(...vals), hi = Math.max(...vals);
+      if (bars.length || unit === "kW" || lines.some((s) => s.type === "area" && lo >= 0 && lo < hi * 0.5)) { lo = Math.min(0, lo); hi = Math.max(0, hi); }
+      if (unit === "%" && lo >= 0 && hi <= 100) { lo = 0; hi = 100; }
+      if (c.y_min != null) lo = Number(c.y_min);
+      if (c.y_max != null) hi = Number(c.y_max);
+      if (!(hi > lo)) { hi = lo + 1; if (c.y_min == null) lo -= 1; }
+      const raw = (hi - lo) / 3, mag = 10 ** Math.floor(Math.log10(raw)), step = unit === "%" && hi - lo === 100 ? 25 : [1, 2, 2.5, 5, 10].find((q) => q * mag >= raw * 0.999) * mag;
+      if (c.y_min == null) lo = Math.floor(lo / step + 1e-9) * step;
+      if (c.y_max == null) hi = Math.ceil(hi / step - 1e-9) * step;
+      const y0 = top, y = (n) => y0 + H - ((Math.max(lo, Math.min(hi, n)) - lo) / (hi - lo)) * H, f = (n) => n.toFixed(1), zero = y(0);
+      svg += `<text x="0" y="${y0 - 16}">${esc(tr(unit))}</text>`;
+      for (let q = Math.ceil(lo / step - 1e-9) * step; q <= hi + step * 1e-6; q += step)
+        svg += `<line class="${Math.abs(q) < step * 1e-6 && lo < 0 ? "zero" : "g"}" x1="${L}" x2="${W - R}" y1="${f(y(q))}" y2="${f(y(q))}"/><text x="${L - 8}" y="${f(y(q) + 4)}" text-anchor="end">${this._f(Math.abs(q) < step * 1e-6 ? 0 : q, 3)}</text>`;
+      for (const [t, k] of [...stacks].sort((a, b) => a[0] - b[0])) {
+        const full = x(Math.min(k.end, +v.to)) - x(t), gap = Math.min(2, full * 0.25), wide = Math.min(full - gap, 28), left = x(t) + (full - wide) / 2;
+        const ends = { up: k.items.filter((q) => q.b > q.a).at(-1), down: k.items.filter((q) => q.b < q.a).at(-1) };
+        for (const q of k.items) {
+          if (Math.abs(q.b - q.a) < 1e-9) continue;
+          const w = side ? wide / bars.length : wide, l = side ? left + w * q.i : left, a = y(q.a), b = y(q.b), up = b < a;
+          const outer = side || q === ends[up ? "up" : "down"], r = outer ? Math.min(3, w / 2, Math.abs(a - b)) : 0, s1 = up ? 1 : -1, b1 = outer ? b : b + s1 * Math.min(1, Math.abs(a - b) / 2);
+          svg += `<path d="M${f(l)},${f(a)}V${f(b1 + s1 * r)}Q${f(l)},${f(b1)} ${f(l + r)},${f(b1)}H${f(l + w - r)}Q${f(l + w)},${f(b1)} ${f(l + w)},${f(b1 + s1 * r)}V${f(a)}Z" style="fill:${q.s.color};${q.s.faint ? "opacity:.5" : ""}"/>`;
+        }
+      }
+      for (const s of lines) {
+        // A hole in the data stays a hole in the line.
+        const size = STEP_MS[s.step], parts = [];
+        const plain = this._data.points[s.key]?.plain;
+        s.list.forEach((p, i) => { if (!i || (!plain && p.t - s.list[i - 1].t > size * 3.5)) parts.push([]); parts.at(-1).push([x(p.t), y(p.v)]); });
+        for (const p of parts) {
+          const d = s.type === "step" ? p.map(([px, py], i) => (i ? `H${f(px)}V${f(py)}` : `M${f(px)},${f(py)}`)).join("")
+            : c.sharp ? p.map(([px, py], i) => `${i ? "L" : "M"}${f(px)},${f(py)}`).join("") : smoothPath(p);
+          if (s.type === "area" && p.length > 1) svg += `<path d="${d}L${f(p.at(-1)[0])},${f(lo < 0 ? zero : y(lo))}L${f(p[0][0])},${f(lo < 0 ? zero : y(lo))}Z" style="fill:${s.color};opacity:.16"/>`;
+          svg += p.length > 1 ? `<path class="l" d="${d}" style="stroke:${s.color};${s.dash ? "stroke-dasharray:5 4" : ""}"/>` : `<circle cx="${f(p[0][0])}" cy="${f(p[0][1])}" r="3" style="fill:${s.color}"/>`;
+        }
+      }
+      this._panels.push({ y, lines });
+      top += H + 40;
+    }
+    const bottom = top - 40;
+    for (const [, name, mid] of this._xTicks(v)) if (x(mid) < W - 12) svg += `<text x="${x(mid).toFixed(1)}" y="${bottom + 16}" text-anchor="${mid === +v.from ? "start" : "middle"}">${esc(name)}</text>`;
+    return `<div class="graph"><svg viewBox="0 0 ${W} ${bottom + 20}" height="${bottom + 20}" tabindex="0" role="img" aria-label="${tr("Graph")}: ${all.map((s) => esc(s.name)).join(", ")}">${svg}<g class="over"></g></svg><div class="tip" hidden></div></div>`;
+  }
+
+  _hover(px) {
+    this._last = px;
+    const tip = this.shadowRoot.querySelector(".graph .tip"), over = this.shadowRoot.querySelector(".graph .over");
+    if (!tip || !this._times?.length) return;
+    tip.hidden = px == null;
+    over.innerHTML = "";
+    if (px == null) { this._at = null; return; }
+    const { all, v } = this._drawn, bars = all.some((s) => s.type === "bar");
+    // Bars are found by the space they cover, line points by the shortest distance.
+    const near = (list, t) => list.reduce((a, p) => (Math.abs(p.t - t) < Math.abs(a.t - t) ? p : a), list[0]);
+    const width = this._width || tip.parentElement.clientWidth, time = +v.from + ((px - 44) / (width - 50)) * (v.to - v.from);
+    const under = bars && all.filter((s) => s.type === "bar").flatMap((s) => s.list).find((p) => time >= p.t && time < p.end);
+    const t = under ? under.t : this._times.reduce((a, q) => (Math.abs(q - time) < Math.abs(a - time) ? q : a), this._times[0]);
+    this._at = t;
+    const rows = all.map((s) => {
+      const p = s.type === "bar" ? s.list.find((q) => q.t === t) : near(s.list, t);
+      return { s, p: p && Math.abs(p.t - t) <= STEP_MS[s.step] * 1.5 ? p : null };
+    });
+    const centre = this._x(under ? (under.t + Math.min(under.end, +v.to)) / 2 : t), svg = over.ownerSVGElement, h = svg.viewBox.baseVal.height;
+    over.innerHTML = `<line class="hair" x1="${centre}" x2="${centre}" y1="12" y2="${h - 20}"/>${this._panels.map((q) => rows.filter((r) => r.p && q.lines.includes(r.s)).map((r) =>
+      `<circle cx="${this._x(r.p.t)}" cy="${q.y(r.p.v)}" r="4" style="fill:${r.s.color};stroke:var(--surface);stroke-width:2"/>`).join("")).join("")}`;
+    const step = under ? all.find((s) => s.type === "bar").step : all.some((s) => s.step === "5minute") ? "5minute" : all.some((s) => s.step === "hour") ? "hour" : all[0].step;
+    tip.innerHTML = `${esc(this._label(t, step, v))}${rows.filter((r) => r.p).map((r) =>
+      `<div><i class="dot" style="background:${r.s.color};${r.s.faint ? "opacity:.5" : ""}"></i>${esc(r.s.name)}<b>${this._said(r.s, r.p.v)}</b></div>`).join("")}`;
+    const box = tip.offsetWidth;
+    tip.style.left = `${centre + 12 + box <= width ? centre + 12 : Math.max(0, centre - 12 - box)}px`;
+  }
+}
+
 for (const [type, cls, name, description] of [
   ["energy-meter-card", EnergyMeterCard, "Energy Meter Card", "Everything in one card: grid, solar, battery, inverter, cost and history"],
   ["energy-flow-card", EnergyFlowCard, "Energy Flow Card", "Live power between solar, battery, grid and home"],
   ["energy-counter-card", EnergyCounterCard, "Energy Counter Card", "One energy counter for a day, month, year or all time"],
   ["energy-gauge-card", EnergyGaugeCard, "Energy Percent Card", "Battery, load or solar share as a percentage ring"],
+  ["energy-graph-card", EnergyGraphCard, "Energy Graph Card", "Power, energy, battery or any sensors over time"],
   ["energy-group-card", EnergyGroupCard, "Energy Group Card", "Your parameters, grouped the way you like"],
 ]) {
   if (customElements.get(type)) continue;
