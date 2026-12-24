@@ -4,6 +4,7 @@
 
 - Graph card: new "Axis scale" setting. Fit to the data, fit and cut short peaks, or start from zero
 - The power graph now fits to its data by default, and shows small loads in watts
+- Fixed: changing what the graph shows in its settings could break the card until the page was reloaded
 
 ## 0.5.0
 

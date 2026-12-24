@@ -2236,7 +2236,12 @@ class EnergyGraphCard extends SmallCard {
     if (!series.length) { this._paint(head, this._empty()); return; }
     const key = this._dataKey(series, v), fresh = this._data?.key === key;
     if (!fresh && !this._data) { this._paint(head, `<div class="note">${tr("Loading")}</div>`); return; }
-    if (!fresh) { this._el("body").firstElementChild?.classList.add("wait"); this._paint(head, this._bodyHtml ?? ""); return; }
+    if (!fresh) {
+      // Keep the old graph, dimmed, until the new values are here.
+      this._paint(head, this._bodyHtml ?? "");
+      this._el("body").firstElementChild?.classList.add("wait");
+      return;
+    }
     if (this._data.error) { this._paint(head, `<div class="note">${tr("Could not load history: {x}", { x: esc(this._data.error) })}</div>`); return; }
 
     const now = Date.now(), current = now >= v.from && now < v.to;
