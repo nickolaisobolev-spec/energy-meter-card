@@ -7,11 +7,15 @@
  * `device` to fill in all sensors, or choose sensors one by one. A sensor chosen
  * by hand always wins over the automatic one.
  */
-const VERSION = "0.6.0";
+const VERSION = "0.7.0";
 
 // Texts are written in English in the code. Other languages are looked up here by
 // the English text; a missing text stays English. To add a language, add a block.
 const TEXTS = { ru: {
+  "Fit": "По данным",
+  "No peaks": "Без пиков",
+  "From zero": "От нуля",
+  "Hide scale buttons": "Скрыть кнопки масштаба",
   "Axis scale": "Масштаб оси",
   "Fit to the data": "По данным",
   "Fit to the data, cut short peaks": "По данным, обрезать короткие пики",
@@ -1407,7 +1411,7 @@ const section = (title, icon, schema) => ({ type: "expandable", name: title, tit
 const NEW_LABELS = {
   scale: "Axis scale", series: "Your own sensors", follow_energy: "Follow the energy date picker", detail: "Detail", y_min: "Lowest value on the axis", y_max: "Highest value on the axis",
   height: "Graph height", side_by_side: "Bars side by side, not stacked", sharp: "Straight lines, no smoothing", hide_legend: "Hide legend",
-  hide_stats: "Hide min, average, max and total", hide_table: "Hide table button",
+  hide_stats: "Hide min, average, max and total", hide_table: "Hide table button", hide_scale: "Hide scale buttons",
   metric: "What to show", entity: "Or choose any sensor", period: "Period", icon: "Icon", offset: "Add to the total (kWh)",
   hide_chart: "Hide small chart", hide_period: "Hide period buttons", hide_source: "Hide source selection", hide_motion: "Turn off moving dots", params: "Values under the diagram",
   min: "Value at 0%", max: "Value at 100%", low: "Warn below (%)", high: "Warn above (%)",
@@ -1914,6 +1918,7 @@ const GRAPHS = {
   voltage: ["Voltage", [["voltage", "Grid voltage", "grid", "line"], ["output_voltage", "Output voltage", "sun", "line"], ["battery_voltage", "Battery voltage", "bat", "line"]]],
   temperature: ["Temperature", [["inverter_temperature", "Inverter", "s1", "line"], ["dcdc_temperature", "DC converter", "s2", "line"]]],
 };
+const SCALES = { fit: ["Fit", "Fit to the data"], peaks: ["No peaks", "Fit to the data, cut short peaks"], zero: ["From zero", "From zero, round numbers"] };
 const GRAPH_COLORS = { s1: "Blue", s2: "Amber", s3: "Green", s4: "Violet", s5: "Pink", ink: "Gray" };
 const GRAPH_ORDER = Object.keys(GRAPH_COLORS);
 const GRAPH_PERIODS = { today: "Today", week: "This week", month: "This month", year: "This year" };
@@ -1935,12 +1940,16 @@ const GRAPH_CSS = `
 .graph .tip div b { display:inline; margin-left:auto; padding-left:12px; font-size:12px; }
 .wait { opacity:.4; }
 .legend2 { margin-top:8px; }
+.legend2 td,.legend2 th { white-space:nowrap; }
 .legend2 td,.legend2 th { padding:4px 0 4px 8px; }
 .legend2 button { display:flex; align-items:center; min-height:28px; margin-left:-6px; padding:2px 6px; color:var(--ink); text-align:left; font-size:13px; }
 .legend2 button[aria-pressed=true] { background:none; font-weight:400; }
 .legend2 button[aria-pressed=false] { opacity:.45; text-decoration:line-through; }
-.foot { display:flex; justify-content:flex-end; margin:4px -8px -8px 0; }
+.foot { display:flex; flex-wrap:wrap; align-items:center; margin:8px -8px 0; }
+.foot button { font-size:12px; padding:4px 8px; }
+.foot [data-table] { margin-left:auto; }
 .scroll { max-height:320px; overflow:auto; }
+@container (max-width:340px) { .legend2 { font-size:12px; } .legend2 td,.legend2 th { padding-left:4px; } .legend2 button { font-size:12px; } }
 `;
 
 // Smooth line through the points that never rises above or dips below them.
@@ -1992,12 +2001,13 @@ class EnergyGraphCard extends SmallCard {
         { name: "height", selector: { number: { min: 80, max: 600, step: 10, mode: "box", unit_of_measurement: "px" } } },
         flag("side_by_side"), flag("sharp"),
       ]),
-      section(tr("Buttons on the card"), "mdi:gesture-tap-button", [flag("hide_source"), flag("hide_period"), flag("hide_legend"), flag("hide_stats"), flag("hide_table")]),
+      section(tr("Buttons on the card"), "mdi:gesture-tap-button", [flag("hide_source"), flag("hide_period"), flag("hide_scale"), flag("hide_legend"), flag("hide_stats"), flag("hide_table")]),
     ]);
   }
 
   setConfig(config) {
     if (config?.series && !Array.isArray(config.series)) throw new Error("series must be a list");
+    if (this._raw?.scale !== config?.scale) this._scale = null;
     super.setConfig(config);
   }
 
@@ -2071,6 +2081,10 @@ class EnergyGraphCard extends SmallCard {
       this._off.has(series) ? this._off.delete(series) : this._off.add(series);
       this._render();
       this.shadowRoot.querySelector(`[data-series="${series}"]`)?.focus();
+    } else if (btn.dataset.scale) {
+      this._scale = btn.dataset.scale;
+      this._render();
+      this.shadowRoot.querySelector(`[data-scale="${this._scale}"]`)?.focus();
     } else if ("table" in btn.dataset) {
       this._table = !this._table;
       this._render();
@@ -2259,9 +2273,10 @@ class EnergyGraphCard extends SmallCard {
     this._drawn = { all: all.filter((s) => !this._off.has(s.key) && s.list.length), v };
     const table = this._table && !c.hide_table;
     const body = `<div class="${table ? "scroll" : ""}">${table ? this._asTable(all, v) : none.length === all.length ? "" : this._chart(this._drawn.all, v)}</div>
+      ${none.length === all.length || (c.hide_table && (c.hide_scale || table)) ? "" : `<div class="foot">${c.hide_scale || table || !this._drawn.all.length ? "" : this._scaleBar(this._drawn.all)}${
+        c.hide_table ? "" : `<button data-table aria-pressed="${!!table}">${tr("Table")}</button>`}</div>`}
       ${c.hide_legend || none.length === all.length ? "" : this._legend(all, current)}
-      ${none.length ? `<div class="note">${tr("No data for {x} in this period.", { x: none.map((s) => esc(s.name)).join(", ") })}</div>` : ""}
-      ${c.hide_table || none.length === all.length ? "" : `<div class="foot"><button data-table aria-pressed="${!!table}">${tr("Table")}</button></div>`}`;
+      ${none.length ? `<div class="note">${tr("No data for {x} in this period.", { x: none.map((s) => esc(s.name)).join(", ") })}</div>` : ""}`;
     this._paint(head, body);
     this._el("body").firstElementChild?.classList.remove("wait");
     if (this._last != null) this._hover(this._last);
@@ -2308,6 +2323,19 @@ class EnergyGraphCard extends SmallCard {
     return out.map(([t, o, mid = 0]) => [+t, this._date(t, o), +t + mid * 24 * HOUR]);
   }
 
+  // Picked on the card, else in the settings; otherwise only power fits to its data.
+  _scaleOf(unit) {
+    const set = this._scale || this._config.scale;
+    return SCALES[set] ? set : unit === "kW" ? "fit" : "zero";
+  }
+
+  _scaleBar(all) {
+    const lines = all.some((s) => s.type !== "bar"), now = this._scaleOf(this._unit(all[0].id));
+    // Bars always show their full height, so there are no peaks to cut.
+    return Object.entries(SCALES).filter(([k]) => lines || k !== "peaks").map(([k, [name, full]]) =>
+      `<button data-scale="${k}" aria-pressed="${k === now || (!lines && k === "fit" && now === "peaks")}" title="${tr(full)}">${tr(name)}</button>`).join("");
+  }
+
   // One panel per unit, on a shared time axis: two scales are never mixed.
   _chart(all, v) {
     const c = this._config, W = this._width || this._el("body").clientWidth || 400, L = 44, R = 6;
@@ -2330,11 +2358,19 @@ class EnergyGraphCard extends SmallCard {
       }));
       const vals = [...lines.flatMap((s) => s.list.map((p) => p.v)), ...[...stacks.values()].flatMap((k) => k.items.map((q) => q.b))];
       let lo = Math.min(...vals), hi = Math.max(...vals);
-      const scale = ["fit", "peaks", "zero"].includes(c.scale) ? c.scale : unit === "kW" ? "fit" : "zero", fit = scale !== "zero";
+      const scale = this._scaleOf(unit), fit = scale !== "zero";
       if (scale === "peaks" && !bars.length) {
-        // A short peak is a value far outside the range that holds 90% of the points.
-        const sorted = [...vals].sort((p, q) => p - q), at = (q) => sorted[Math.round((sorted.length - 1) * q)];
-        const low = at(0.05), high = at(0.95), room = (high - low) * 0.25;
+        // The level each line holds for about an hour; what rises further for less time is a short peak.
+        const held = (list, n, up) => {
+          let best = null;
+          for (let i = 0; i + n <= list.length; i++) {
+            const part = list.slice(i, i + n).map((p) => p.v), v = up ? Math.min(...part) : Math.max(...part);
+            if (best == null || (up ? v > best : v < best)) best = v;
+          }
+          return best;
+        };
+        const all1 = (up) => lines.map((s) => held(s.list, Math.max(2, Math.round(HOUR / STEP_MS[s.step]) + 1), up)).filter((v) => v != null);
+        const high = Math.max(...all1(true)), low = Math.min(...all1(false)), room = (high - low) * 0.1;
         if (high > low && hi > high + room * 2) hi = high + room;
         if (high > low && lo < low - room * 2) lo = low - room;
       }

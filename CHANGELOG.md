@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0
+
+- Graph card: scale buttons right under the graph, with a setting to hide them
+- "No peaks" now cuts only what lasts less than about an hour, so a sunny day keeps its shape
+- Values under the graph stay on one line on narrow phones
+
 ## 0.6.0
 
 - Graph card: new "Axis scale" setting. Fit to the data, fit and cut short peaks, or start from zero
