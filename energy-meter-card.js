@@ -7,11 +7,16 @@
  * `device` to fill in all sensors, or choose sensors one by one. A sensor chosen
  * by hand always wins over the automatic one.
  */
-const VERSION = "0.5.0";
+const VERSION = "0.6.0";
 
 // Texts are written in English in the code. Other languages are looked up here by
 // the English text; a missing text stays English. To add a language, add a block.
 const TEXTS = { ru: {
+  "Axis scale": "Масштаб оси",
+  "Fit to the data": "По данным",
+  "Fit to the data, cut short peaks": "По данным, обрезать короткие пики",
+  "From zero, round numbers": "От нуля, круглые числа",
+  "Left empty, the power graph fits to its data. Cut peaks get a small arrow; the exact value stays in the tooltip.": "Если не выбрано, график мощности подстраивается под данные. Обрезанные пики отмечены стрелкой, точное значение видно в подсказке.",
   "Week": "Неделя",
   "This week": "Эта неделя",
   "Graph": "График",
@@ -1400,7 +1405,7 @@ const select = (name, options, multiple) => ({
 const DEVICE = { name: "device", selector: { device: { filter: [{ integration: "eybond_local" }] } } };
 const section = (title, icon, schema) => ({ type: "expandable", name: title, title: tr(title), icon, flatten: true, schema });
 const NEW_LABELS = {
-  series: "Your own sensors", follow_energy: "Follow the energy date picker", detail: "Detail", y_min: "Lowest value on the axis", y_max: "Highest value on the axis",
+  scale: "Axis scale", series: "Your own sensors", follow_energy: "Follow the energy date picker", detail: "Detail", y_min: "Lowest value on the axis", y_max: "Highest value on the axis",
   height: "Graph height", side_by_side: "Bars side by side, not stacked", sharp: "Straight lines, no smoothing", hide_legend: "Hide legend",
   hide_stats: "Hide min, average, max and total", hide_table: "Hide table button",
   metric: "What to show", entity: "Or choose any sensor", period: "Period", icon: "Icon", offset: "Add to the total (kWh)",
@@ -1409,6 +1414,7 @@ const NEW_LABELS = {
   presets: "Ready-made groups from the inverter", groups: "Your own groups", view: "Layout", price: "Price per kWh (number or entity id)",
 };
 const NEW_HELP = {
+  scale: "Left empty, the power graph fits to its data. Cut peaks get a small arrow; the exact value stays in the tooltip.",
   series: "Your own list of sensors. Choose \"Your own sensors\" above to show it first.", follow_energy: "Needs the energy date picker card on the same dashboard.",
   device: "The card finds the sensors by itself.", entity: "Replaces the choice above.",
   offset: "Use it to match the number on your real meter.", price: "Shows the cost. Type a number, for example 6.5, or a sensor such as sensor.price",
@@ -1980,6 +1986,7 @@ class EnergyGraphCard extends SmallCard {
       } } } },
       select("period", GRAPH_PERIODS), flag("follow_energy"),
       section(tr("Axis and look"), "mdi:chart-line", [
+        select("scale", { fit: "Fit to the data", peaks: "Fit to the data, cut short peaks", zero: "From zero, round numbers" }),
         select("detail", { auto: "Automatic", "5minute": "5 minutes", hour: "Hours", day: "Days", month: "Months" }),
         ...["y_min", "y_max"].map((name) => ({ name, selector: { number: { step: "any", mode: "box" } } })),
         { name: "height", selector: { number: { min: 80, max: 600, step: 10, mode: "box", unit_of_measurement: "px" } } },
@@ -2318,18 +2325,34 @@ class EnergyGraphCard extends SmallCard {
       }));
       const vals = [...lines.flatMap((s) => s.list.map((p) => p.v)), ...[...stacks.values()].flatMap((k) => k.items.map((q) => q.b))];
       let lo = Math.min(...vals), hi = Math.max(...vals);
-      if (bars.length || unit === "kW" || lines.some((s) => s.type === "area" && lo >= 0 && lo < hi * 0.5)) { lo = Math.min(0, lo); hi = Math.max(0, hi); }
-      if (unit === "%" && lo >= 0 && hi <= 100) { lo = 0; hi = 100; }
+      const scale = ["fit", "peaks", "zero"].includes(c.scale) ? c.scale : unit === "kW" ? "fit" : "zero", fit = scale !== "zero";
+      if (scale === "peaks" && !bars.length) {
+        // A short peak is a value far outside the range that holds 90% of the points.
+        const sorted = [...vals].sort((p, q) => p - q), at = (q) => sorted[Math.round((sorted.length - 1) * q)];
+        const low = at(0.05), high = at(0.95), room = (high - low) * 0.25;
+        if (high > low && hi > high + room * 2) hi = high + room;
+        if (high > low && lo < low - room * 2) lo = low - room;
+      }
+      if (bars.length || (!fit && unit === "kW") || (fit && lo > 0 && lo < hi * 0.4) || (!fit && lines.some((s) => s.type === "area" && lo >= 0 && lo < hi * 0.5))) { lo = Math.min(0, lo); hi = Math.max(0, hi); }
+      if (!fit && unit === "%" && lo >= 0 && hi <= 100) { lo = 0; hi = 100; }
+      if (fit && hi > lo) {
+        // A little air around the lines, but none below a zero that nothing crosses.
+        const air = (hi - lo) * 0.06;
+        if (hi !== 0 && !(unit === "%" && hi >= 94 && hi <= 100)) hi += air;
+        if (lo !== 0) lo = unit === "%" && lo > 0 ? Math.max(0, lo - air) : lo - air;
+      }
       if (c.y_min != null) lo = Number(c.y_min);
       if (c.y_max != null) hi = Number(c.y_max);
       if (!(hi > lo)) { hi = lo + 1; if (c.y_min == null) lo -= 1; }
-      const raw = (hi - lo) / 3, mag = 10 ** Math.floor(Math.log10(raw)), step = unit === "%" && hi - lo === 100 ? 25 : [1, 2, 2.5, 5, 10].find((q) => q * mag >= raw * 0.999) * mag;
-      if (c.y_min == null) lo = Math.floor(lo / step + 1e-9) * step;
-      if (c.y_max == null) hi = Math.ceil(hi / step - 1e-9) * step;
+      // Small powers read better in watts than as fractions of a kilowatt.
+      const watts = fit && unit === "kW" && Math.max(Math.abs(lo), Math.abs(hi)) < 1, k1 = watts ? 1000 : 1;
+      const raw = ((hi - lo) * k1) / (fit ? (H >= 150 ? 6 : 4) : 3), mag = 10 ** Math.floor(Math.log10(raw)), step = (unit === "%" && hi - lo === 100 ? 25 : [1, 2, 2.5, 5, 10].find((q) => q * mag >= raw * 0.999) * mag) / k1;
+      if (!fit && c.y_min == null) lo = Math.floor(lo / step + 1e-9) * step;
+      if (!fit && c.y_max == null) hi = Math.ceil(hi / step - 1e-9) * step;
       const y0 = top, y = (n) => y0 + H - ((Math.max(lo, Math.min(hi, n)) - lo) / (hi - lo)) * H, f = (n) => n.toFixed(1), zero = y(0);
-      svg += `<text x="0" y="${y0 - 16}">${esc(tr(unit))}</text>`;
+      svg += `<text x="0" y="${y0 - 16}">${esc(tr(watts ? "W" : unit))}</text>`;
       for (let q = Math.ceil(lo / step - 1e-9) * step; q <= hi + step * 1e-6; q += step)
-        svg += `<line class="${Math.abs(q) < step * 1e-6 && lo < 0 ? "zero" : "g"}" x1="${L}" x2="${W - R}" y1="${f(y(q))}" y2="${f(y(q))}"/><text x="${L - 8}" y="${f(y(q) + 4)}" text-anchor="end">${this._f(Math.abs(q) < step * 1e-6 ? 0 : q, 3)}</text>`;
+        svg += `<line class="${Math.abs(q) < step * 1e-6 && lo < 0 ? "zero" : "g"}" x1="${L}" x2="${W - R}" y1="${f(y(q))}" y2="${f(y(q))}"/><text x="${L - 8}" y="${f(y(q) + 4)}" text-anchor="end">${this._f(Math.abs(q) < step * 1e-6 ? 0 : q * k1, 3)}</text>`;
       for (const [t, k] of [...stacks].sort((a, b) => a[0] - b[0])) {
         const full = x(Math.min(k.end, +v.to)) - x(t), gap = Math.min(2, full * 0.25), wide = Math.min(full - gap, 28), left = x(t) + (full - wide) / 2;
         const ends = { up: k.items.filter((q) => q.b > q.a).at(-1), down: k.items.filter((q) => q.b < q.a).at(-1) };
@@ -2352,6 +2375,19 @@ class EnergyGraphCard extends SmallCard {
           svg += p.length > 1 ? `<path class="l" d="${d}" style="stroke:${s.color};${s.dash ? "stroke-dasharray:5 4" : ""}"/>` : `<circle cx="${f(p[0][0])}" cy="${f(p[0][1])}" r="3" style="fill:${s.color}"/>`;
         }
       }
+      // Arrows where a line leaves the graph, one for each run of points outside.
+      if (scale === "peaks" || c.y_min != null || c.y_max != null)
+        for (const s of lines) for (const up of [true, false]) {
+          let run = [];
+          for (const p of [...s.list, null]) {
+            if (p && (up ? p.v > hi : p.v < lo)) { run.push(p); continue; }
+            if (run.length) {
+              const top1 = run.reduce((m, q) => (Math.abs(q.v) > Math.abs(m.v) ? q : m)), px = x(top1.t), py = up ? y0 - 2 : y0 + H + 2, d = up ? -6 : 6;
+              svg += `<path d="M${f(px - 4)},${f(py)}h8l-4,${d}Z" style="fill:${s.color}"/>`;
+            }
+            run = [];
+          }
+        }
       this._panels.push({ y, lines });
       top += H + 40;
     }

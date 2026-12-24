@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0
+
+- Graph card: new "Axis scale" setting. Fit to the data, fit and cut short peaks, or start from zero
+- The power graph now fits to its data by default, and shows small loads in watts
+
 ## 0.5.0
 
 - New: Energy Graph Card with power, energy, battery level, voltage, temperature and your own sensors

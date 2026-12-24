@@ -28,9 +28,12 @@ Every card has its own controls where they are useful. Each can be hidden in the
 - Lines, filled lines, steps and bars. Bars are stacked, or side by side if you prefer.
 - What feeds the home is above zero; battery charging and energy sent to the grid are below.
 - Sensors with different units get their own graph on the same time axis, so scales are never mixed.
+- **Axis scale** (under **Axis and look**): fit to the data, fit and cut short peaks, or start from zero with round numbers. The power graph fits to its data unless you choose otherwise.
 - Point at the graph for exact values, tap a name in the legend to hide it, or open the table.
 - Turn on **Follow the energy date picker** to use the dates of Home Assistant's own date picker on the same dashboard.
 - Sensors without long-term statistics can be shown for the last days only.
+
+![The three axis scales: from zero, fit to the data, and short peaks cut](preview-scale.png)
 
 ## Languages
 
