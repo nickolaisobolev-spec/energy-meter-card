@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+
+- Choose the source on the counter, percent, group and all-in-one cards
+- Choose the period on the flow, percent and group cards, with arrows for earlier periods
+- Settings to hide the source and period controls separately
+- Shorter names that fit on phones
+
 ## 0.3.0
 
 - Energy Counter Card: choose day, month, year or all time on the card, with arrows for earlier periods. The buttons can be hidden in the settings

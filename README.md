@@ -8,6 +8,18 @@ Calm, clear energy cards for Home Assistant. Pick your inverter and the cards fi
 
 ![Choosing the period on the counter card](preview-counter.png)
 
+## Source and period on the card
+
+Every card has its own controls where they are useful. Each can be hidden in the card settings.
+
+| Card | Source | Period |
+|---|---|---|
+| Flow | always shows all | now, day, month, year |
+| Counter | home, grid, solar, export, battery in and out | day, month, year, all time |
+| Percent | battery, load, without grid, solar at home, energy sources | day, month, year, all time, for values that have history |
+| Group | your groups | now, day, month, year, all time, for energy sensors |
+| Meter | home, solar, battery, inverter | on the charts |
+
 ## Languages
 
 The cards and their settings follow your Home Assistant language: English and Russian. Other languages show English.
