@@ -6,6 +6,12 @@ Calm, clear energy cards for Home Assistant. Pick your inverter and the cards fi
 
 ![The same cards in dark mode](preview-dark.png)
 
+## Languages
+
+The cards and their settings follow your Home Assistant language: English and Russian. Other languages show English.
+
+![The cards in Russian](preview-ru.png)
+
 ## Cards
 
 | Card | What it shows |

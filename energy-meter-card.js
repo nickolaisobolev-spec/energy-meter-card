@@ -9,6 +9,292 @@
  */
 const VERSION = "0.2.0";
 
+// Texts are written in English in the code. Other languages are looked up here by
+// the English text; a missing text stays English. To add a language, add a block.
+const TEXTS = { ru: {
+  "Title": "Заголовок",
+  "Inverter (EyeBond Local)": "Инвертор (EyeBond Local)",
+  "Grid power is negative when importing": "Мощность сети отрицательная при потреблении",
+  "Home power now": "Мощность дома сейчас",
+  "Home energy used (kWh)": "Потребление дома (кВт·ч)",
+  "Inverter load (%)": "Нагрузка инвертора (%)",
+  "Inverter rated power": "Номинальная мощность инвертора",
+  "Solar input 1 power": "Мощность солнечного входа 1",
+  "Solar input 2 power": "Мощность солнечного входа 2",
+  "Battery level (%)": "Заряд батареи (%)",
+  "Battery power": "Мощность батареи",
+  "Battery power is negative when charging": "Мощность батареи отрицательная при заряде",
+  "Battery voltage": "Напряжение батареи",
+  "Battery current": "Ток батареи",
+  "Energy into the battery (kWh)": "Энергия в батарею (кВт·ч)",
+  "Energy out of the battery (kWh)": "Энергия из батареи (кВт·ч)",
+  "Usable battery capacity, for time left": "Полезная ёмкость батареи, для расчёта времени",
+  "Operating mode": "Режим работы",
+  "Inverter temperature": "Температура инвертора",
+  "DC converter temperature": "Температура DC-преобразователя",
+  "Output voltage": "Выходное напряжение",
+  "Active faults": "Активные ошибки",
+  "Active warnings": "Активные предупреждения",
+  "Hide solar section": "Скрыть раздел «Солнце»",
+  "Hide battery section": "Скрыть раздел «Батарея»",
+  "Hide inverter section": "Скрыть раздел «Инвертор»",
+  "Grid meter energy, total or tariff 1 (kWh)": "Счётчик сети, общий или тариф 1 (кВт·ч)",
+  "Energy, tariff 2 (kWh)": "Энергия, тариф 2 (кВт·ч)",
+  "Energy, tariff 3 (kWh)": "Энергия, тариф 3 (кВт·ч)",
+  "Price per kWh, tariff 1 (number or entity id)": "Цена за кВт·ч, тариф 1 (число или ID объекта)",
+  "Price per kWh, tariff 2 (number or entity id)": "Цена за кВт·ч, тариф 2 (число или ID объекта)",
+  "Price per kWh, tariff 3 (number or entity id)": "Цена за кВт·ч, тариф 3 (число или ID объекта)",
+  "Name of tariff 1": "Название тарифа 1",
+  "Name of tariff 2": "Название тарифа 2",
+  "Name of tariff 3": "Название тарифа 3",
+  "Currency code (empty = Home Assistant setting)": "Код валюты (пусто = из настроек Home Assistant)",
+  "Power limit, for the load bar": "Предел мощности, для шкалы нагрузки",
+  "Grid power now": "Мощность сети сейчас",
+  "Solar section title": "Заголовок раздела «Солнце»",
+  "Solar energy produced (kWh)": "Выработка солнца (кВт·ч)",
+  "Solar power now": "Мощность солнца сейчас",
+  "Solar system size, for the output bar": "Мощность солнечной станции, для шкалы",
+  "Energy sent to the grid (kWh)": "Отдача в сеть (кВт·ч)",
+  "Price paid to you per kWh (number or entity id)": "Цена продажи за кВт·ч (число или ID объекта)",
+  "Period shown first in charts": "Период графиков по умолчанию",
+  "Hide charts": "Скрыть графики",
+  "Hide month forecast": "Скрыть прогноз на месяц",
+  "Hide meter readings": "Скрыть показания счётчика",
+  "Voltage": "Напряжение",
+  "Current": "Ток",
+  "Power": "Мощность",
+  "Power factor": "Коэффициент мощности",
+  "Frequency": "Частота",
+  "{x}, phase {p}": "{x}, фаза {p}",
+  "Type a number, for example 6.5, or a sensor such as sensor.price": "Введите число, например 6.5, или датчик, например sensor.price",
+  "Fills in all sensors of the inverter. Sensors you choose below replace the automatic ones.": "Подставляет все датчики инвертора. Датчики, выбранные ниже, заменяют автоматические.",
+  "Energy taken from the grid. A total or a counter that restarts every day.": "Энергия, взятая из сети. Общий счётчик или счётчик, который сбрасывается каждый день.",
+  "Positive when importing, negative when exporting.": "Плюс при потреблении, минус при отдаче.",
+  "Positive when charging, negative when discharging.": "Плюс при заряде, минус при разряде.",
+  "A total or a counter that restarts every day.": "Общий счётчик или счётчик, который сбрасывается каждый день.",
+  "Needed for self-used solar, solar share and export income.": "Нужен для расчёта своего потребления, доли солнца и дохода от продажи.",
+  "For example RUB, EUR or USD.": "Например, RUB, EUR или USD.",
+  "Today": "Сегодня",
+  "30 days": "30 дней",
+  "12 months": "12 месяцев",
+  "Over the limit: ": "Выше предела: ",
+  "{a}% of {b} kW": "{a}% от {b} кВт",
+  "No history for {x}. The sensor needs state_class total_increasing (or total) and unit kWh.": "Нет истории для {x}. Датчику нужен state_class total_increasing (или total) и единица kWh.",
+  "Home energy": "Энергия дома",
+  "Electricity": "Электричество",
+  "Grid meter": "Счётчик сети",
+  "Home": "Дом",
+  "Solar": "Солнце",
+  "Battery": "Батарея",
+  "Inverter": "Инвертор",
+  "Prices and tariffs": "Цены и тарифы",
+  "Voltage, current and power limit": "Напряжение, ток и предел мощности",
+  "Three phases": "Три фазы",
+  "Display": "Вид",
+  "Month": "Месяц",
+  "Year": "Год",
+  "Used, kWh": "Потребление, кВт·ч",
+  "From grid, kWh": "Из сети, кВт·ч",
+  "Without grid": "Без сети",
+  "Idle": "Простой",
+  "Charging": "Заряд",
+  "Discharging": "Разряд",
+  "Full in about {x} at this rate": "До полного заряда около {x} при такой мощности",
+  "Empty in about {x} at this rate": "До разряда около {x} при такой мощности",
+  "more than 2 days": "более 2 дней",
+  "{h} h {m} min": "{h} ч {m} мин",
+  "Charged, kWh": "Заряжено, кВт·ч",
+  "Discharged, kWh": "Разряжено, кВт·ч",
+  "Energy": "Энергия",
+  "Load": "Нагрузка",
+  "Temperature": "Температура",
+  "DC converter": "DC-преобразователь",
+  "Not connected": "Нет связи",
+  "Mode: {x}": "Режим: {x}",
+  "Home uses now": "Дом потребляет сейчас",
+  "Producing": "Вырабатывает",
+  "Grid": "Сеть",
+  "Importing": "Потребление",
+  "Exporting": "Отдача",
+  "Grid voltage": "Напряжение сети",
+  "Grid frequency": "Частота сети",
+  "Phase": "Фаза",
+  "Choose your inverter or an energy sensor (kWh) in the card settings.": "Выберите инвертор или датчик энергии (кВт·ч) в настройках карточки.",
+  "Meter": "Счётчик",
+  "Reading": "Показания",
+  "This month": "Этот месяц",
+  "Cost": "Стоимость",
+  "Total": "Всего",
+  "Could not load history: {x}": "Не удалось загрузить историю: {x}",
+  "Grid today": "Сеть сегодня",
+  "Yesterday {x}": "Вчера {x}",
+  "Last month {x}": "Прошлый месяц {x}",
+  "Month forecast": "Прогноз на месяц",
+  "At the current pace": "При текущем расходе",
+  "Ready after 3 days": "Появится через 3 дня",
+  "This year": "Этот год",
+  "Since {x}": "С {x}",
+  "Could not refresh history: {x}": "Не удалось обновить историю: {x}",
+  "Input 1": "Вход 1",
+  "Input 2": "Вход 2",
+  "Produced today": "Выработано сегодня",
+  "Balance": "Баланс",
+  "Used or stored, kWh": "Дом и батарея, кВт·ч",
+  "Self-used, kWh": "Своё потребление, кВт·ч",
+  "Sent to grid, kWh": "Отдано в сеть, кВт·ч",
+  "Solar share of use": "Доля солнца",
+  "Saved": "Экономия",
+  "Export income": "Доход от продажи",
+  "No grid energy recorded for this period yet.": "За этот период нет данных об энергии из сети.",
+  "No consumption recorded for this period yet.": "За этот период нет данных о потреблении.",
+  "Used or stored": "Дом и батарея",
+  "Self-used": "Своё потребление",
+  "Sent to grid": "Отдано в сеть",
+  "Produced": "Выработано",
+  "No solar energy recorded for this period yet.": "За этот период нет данных о выработке.",
+  "Table": "Таблица",
+  "Period": "Период",
+  "All time": "За всё время",
+  "What to show": "Что показывать",
+  "Or choose any sensor": "Или выберите любой датчик",
+  "Icon": "Значок",
+  "Add to the total (kWh)": "Прибавить к общему (кВт·ч)",
+  "Hide small chart": "Скрыть мини-график",
+  "Turn off moving dots": "Отключить движение точек",
+  "Values under the diagram": "Значения под схемой",
+  "Value at 0%": "Значение при 0%",
+  "Value at 100%": "Значение при 100%",
+  "Warn below (%)": "Предупреждать ниже (%)",
+  "Warn above (%)": "Предупреждать выше (%)",
+  "Ready-made groups from the inverter": "Готовые группы инвертора",
+  "Your own groups": "Свои группы",
+  "Layout": "Расположение",
+  "Price per kWh (number or entity id)": "Цена за кВт·ч (число или ID объекта)",
+  "The card finds the sensors by itself.": "Карточка сама найдёт датчики.",
+  "Replaces the choice above.": "Заменяет выбор выше.",
+  "Use it to match the number on your real meter.": "Чтобы число совпало с вашим счётчиком.",
+  "Shows the cost. Type a number, for example 6.5, or a sensor such as sensor.price": "Показывает стоимость. Введите число, например 6.5, или датчик, например sensor.price",
+  "Pick any sensors, in the order you want.": "Выберите любые датчики в нужном порядке.",
+  "Yesterday": "Вчера",
+  "Last month": "Прошлый месяц",
+  "Choose your inverter or a sensor in the card settings.": "Выберите инвертор или датчик в настройках карточки.",
+  "Power flow": "Потоки энергии",
+  "Sensors": "Датчики",
+  "{x} kWh today": "{x} кВт·ч сегодня",
+  "No data": "Нет данных",
+  "Warnings: {x}": "Предупреждения: {x}",
+  "Home use": "Потребление дома",
+  "From the grid": "Из сети",
+  "Solar produced": "Выработка солнца",
+  "Sent to the grid": "Отдано в сеть",
+  "Into the battery": "В батарею",
+  "Out of the battery": "Из батареи",
+  "Cost and total": "Стоимость и общий итог",
+  "Chart": "График",
+  "Battery level": "Заряд батареи",
+  "Inverter load": "Нагрузка инвертора",
+  "Covered without the grid": "Доля без сети",
+  "Solar used at home": "Солнце на свои нужды",
+  "Home energy sources": "Источники энергии дома",
+  "Scale and warnings": "Шкала и предупреждения",
+  "Low": "Мало",
+  "High": "Много",
+  "Energy today": "Энергия сегодня",
+  "Parameters": "Параметры",
+  "List": "Список",
+  "Tiles": "Плитки",
+  "Tabs, one group at a time": "Вкладки, по одной группе",
+  "Group name": "Название группы",
+  "Group": "Группа",
+  "Choose an inverter and ready-made groups, or add your own groups in the card settings.": "Выберите инвертор и готовые группы или добавьте свои группы в настройках карточки.",
+  "Energy Meter Card": "Энергия: всё в одной карточке",
+  "Everything in one card: grid, solar, battery, inverter, cost and history": "Сеть, солнце, батарея, инвертор, стоимость и история",
+  "Energy Flow Card": "Энергия: потоки",
+  "Live power between solar, battery, grid and home": "Мощность между солнцем, батареей, сетью и домом",
+  "Energy Counter Card": "Энергия: счётчик",
+  "One energy counter for a day, month, year or all time": "Один счётчик за день, месяц, год или всё время",
+  "Energy Percent Card": "Энергия: проценты",
+  "Battery, load or solar share as a percentage ring": "Батарея, нагрузка или доля солнца в процентах",
+  "Energy Group Card": "Энергия: группы параметров",
+  "Your parameters, grouped the way you like": "Ваши параметры, сгруппированные как удобно",
+  "kWh": "кВт·ч",
+  "Wh": "Вт·ч",
+  "MWh": "МВт·ч",
+  "kW": "кВт",
+  "W": "Вт",
+  "V": "В",
+  "A": "А",
+  "Hz": "Гц",
+  "VA": "ВА",
+  "Power On": "Включение",
+  "Standby": "Ожидание",
+  "Mains": "От сети",
+  "Off-Grid": "Автономный",
+  "Bypass": "Байпас",
+  "Fault": "Ошибка",
+  "Operating Mode": "Режим работы",
+  "System Status": "Состояние системы",
+  "Site Mode": "Режим объекта",
+  "Power Flow": "Потоки энергии",
+  "Protection Status": "Состояние защиты",
+  "Alarm Context": "Сигналы тревоги",
+  "Battery Connection": "Подключение батареи",
+  "Active Fault Count": "Активные ошибки",
+  "Active Warning Count": "Активные предупреждения",
+  "Warning Details": "Подробности предупреждений",
+  "Rated Power": "Номинальная мощность",
+  "Grid Voltage": "Напряжение сети",
+  "Grid Frequency": "Частота сети",
+  "Grid Power": "Мощность сети",
+  "Inverter Voltage": "Напряжение инвертора",
+  "Inverter Current": "Ток инвертора",
+  "Inverter Frequency": "Частота инвертора",
+  "Inverter Power": "Мощность инвертора",
+  "Inverter Charging Power": "Мощность заряда от сети",
+  "Output Voltage": "Выходное напряжение",
+  "Output Current": "Выходной ток",
+  "Output Frequency": "Выходная частота",
+  "Load Power": "Мощность нагрузки",
+  "Output Apparent Power": "Полная выходная мощность",
+  "Load Percent": "Нагрузка",
+  "Battery Voltage": "Напряжение батареи",
+  "Battery Percent": "Заряд батареи",
+  "Battery Current": "Ток батареи",
+  "Battery Power": "Мощность батареи",
+  "Battery Average Current": "Средний ток батареи",
+  "Battery Average Power": "Средняя мощность батареи",
+  "Charge Average Current": "Средний ток заряда",
+  "PV Voltage": "Напряжение панелей",
+  "PV Current": "Ток панелей",
+  "PV Power": "Мощность панелей",
+  "PV1 Power": "Мощность входа 1",
+  "PV1 Voltage": "Напряжение входа 1",
+  "PV1 Current": "Ток входа 1",
+  "PV2 Power": "Мощность входа 2",
+  "PV2 Voltage": "Напряжение входа 2",
+  "PV2 Current": "Ток входа 2",
+  "PV Charging Power": "Мощность заряда от солнца",
+  "PV Charging Current": "Ток заряда от солнца",
+  "DCDC Temperature": "Температура DC-преобразователя",
+  "Inverter Temperature": "Температура инвертора",
+  "Load Energy Today": "Потребление сегодня",
+  "PV Energy Today": "Выработка сегодня",
+  "Grid Import Energy Today": "Из сети сегодня",
+  "Grid Export Energy Today": "В сеть сегодня",
+  "Battery Charge Energy Today": "Заряд сегодня",
+  "Battery Discharge Energy Today": "Разряд сегодня",
+  "PV to Home Energy Today": "От солнца в дом сегодня",
+  "Battery to Home Energy Today": "Из батареи в дом сегодня",
+  "Grid to Home Energy Today": "Из сети в дом сегодня"
+} };
+
+let LANG = document.documentElement.lang || "en";
+function tr(text, values) {
+  let out = TEXTS[LANG.toLowerCase().split("-")[0]]?.[text] ?? text;
+  for (const k in values) out = out.split(`{${k}}`).join(values[k]);
+  return out;
+}
+
 const TARIFFS = [
   { energy: "energy", price: "price", name: "name_1", fallback: "T1" },
   { energy: "energy_2", price: "price_2", name: "name_2", fallback: "T2" },
@@ -149,9 +435,13 @@ const LABELS = {
   power_factor: "Power factor",
   frequency: "Frequency",
 };
+const PHASE_LABELS = {};
 for (const p of PHASES)
   for (const [k, n] of [["power", "Power"], ["voltage", "Voltage"], ["current", "Current"]])
-    LABELS[`${k}_${p}`] = `${n}, phase ${p.toUpperCase()}`;
+    PHASE_LABELS[`${k}_${p}`] = [n, p.toUpperCase()];
+
+const label = (name) => (PHASE_LABELS[name]
+  ? tr("{x}, phase {p}", { x: tr(PHASE_LABELS[name][0]), p: PHASE_LABELS[name][1] }) : tr(LABELS[name]));
 
 const PRICE_HELP = "Type a number, for example 6.5, or a sensor such as sensor.price";
 const HELP = {
@@ -164,7 +454,7 @@ const HELP = {
   export_energy: "Needed for self-used solar, solar share and export income.",
   currency: "For example RUB, EUR or USD.",
 };
-const number = (name, unit) => ({ name, selector: { number: { min: 0, step: 0.1, mode: "box", unit_of_measurement: unit } } });
+const number = (name, unit) => ({ name, selector: { number: { min: 0, step: 0.1, mode: "box", unit_of_measurement: tr(unit) } } });
 const flag = (name) => ({ name, selector: { boolean: {} } });
 const RANGES = { hour: "Today", day: "30 days", month: "12 months" };
 
@@ -282,6 +572,7 @@ class EnergyBase extends HTMLElement {
   set hass(hass) {
     const old = this._hass;
     this._hass = hass;
+    if (hass.language) LANG = hass.language;
     this.toggleAttribute("dark", !!hass.themes?.darkMode);
     if (!this._raw) return;
     // Sensors can appear after the card loads, so look again when the list changes.
@@ -294,6 +585,8 @@ class EnergyBase extends HTMLElement {
     if (!old) {
       this._renderAll();
       this._load();
+    } else if (old.language !== hass.language) {
+      this._renderAll();
     } else if (this._watch.some((id) => old.states[id] !== hass.states[id])) {
       this._renderStates();
     }
@@ -430,14 +723,14 @@ class EnergyBase extends HTMLElement {
   }
 
   _power(w) {
-    return Math.abs(w) >= 1000 ? [this._f(w / 1000, 2), "kW"] : [this._f(w, 0), "W"];
+    return Math.abs(w) >= 1000 ? [this._f(w / 1000, 2), tr("kW")] : [this._f(w, 0), tr("W")];
   }
 
   _date(t, opts) { return new Intl.DateTimeFormat(this._lang, opts).format(t); }
 
   _cell(id, digits) {
     const n = this._num(id);
-    return n ? `${this._f(n.v, digits)} ${esc(n.unit)}` : "–";
+    return n ? `${this._f(n.v, digits)} ${esc(tr(n.unit))}` : "–";
   }
 
   // Watts into the battery: positive when charging.
@@ -456,13 +749,13 @@ class EnergyBase extends HTMLElement {
     if (!(max > 0) || watts == null) return "";
     const pct = (watts / max) * 100;
     return `<div class="load ${cls}${overText && pct > 100 ? " over" : ""}"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div>
-      <div class="muted">${overText && pct > 100 ? overText : ""}${this._f(pct, 0)}% of ${this._f(max / 1000)} kW</div>`;
+      <div class="muted">${overText && pct > 100 ? overText : ""}${tr("{a}% of {b} kW", { a: this._f(pct, 0), b: this._f(max / 1000) })}</div>`;
   }
 
   _noHistory(ids) {
     const empty = ids.filter((id) => !this._stats[id]?.month.length);
     return empty.length
-      ? `<div class="note">No history for ${empty.map(esc).join(", ")}. The sensor needs state_class total_increasing (or total) and unit kWh.</div>` : "";
+      ? `<div class="note">${tr("No history for {x}. The sensor needs state_class total_increasing (or total) and unit kWh.", { x: empty.map(esc).join(", ") })}</div>` : "";
   }
 
   // Cards override these: which sensors need history, and what to draw when.
@@ -544,51 +837,51 @@ class EnergyMeterCard extends EnergyBase {
       schema: [
         text("title"),
         { name: "device", selector: { device: { filter: [{ integration: "eybond_local" }] } } },
-        group("Grid meter", "mdi:transmission-tower", [
+        group(tr("Grid meter"), "mdi:transmission-tower", [
           sensor("energy", "energy"), sensor("power", "power"), flag("grid_invert"),
         ], "grid"),
-        group("Home", "mdi:home-lightning-bolt", [
+        group(tr("Home"), "mdi:home-lightning-bolt", [
           sensor("load_power", "power"), sensor("load_energy", "energy"),
         ], "home"),
-        group("Solar", "mdi:solar-power", [
+        group(tr("Solar"), "mdi:solar-power", [
           sensor("solar_energy", "energy"), sensor("solar_power", "power"),
           number("solar_max_power", "kW"),
           sensor("pv1_power", "power"), sensor("pv2_power", "power"),
           sensor("export_energy", "energy"), text("export_price"), text("solar_title"),
         ], "solar"),
-        group("Battery", "mdi:battery", [
+        group(tr("Battery"), "mdi:battery", [
           sensor("battery_level", "battery"), sensor("battery_power", "power"), flag("battery_invert"),
           sensor("battery_voltage", "voltage"), sensor("battery_current", "current"),
           sensor("battery_charge_energy", "energy"), sensor("battery_discharge_energy", "energy"),
           number("battery_capacity", "kWh"),
         ], "battery"),
-        group("Inverter", "mdi:power-plug", [
+        group(tr("Inverter"), "mdi:power-plug", [
           any("inverter_mode"), any("load_percent"), sensor("rated_power", "power"),
           sensor("output_voltage", "voltage"), sensor("inverter_temperature", "temperature"),
           sensor("dcdc_temperature", "temperature"), any("fault_count"), any("warning_count"),
         ], "inverter"),
-        group("Prices and tariffs", "mdi:cash", [
+        group(tr("Prices and tariffs"), "mdi:cash", [
           text("price"), text("name_1"),
           sensor("energy_2", "energy"), text("price_2"), text("name_2"),
           sensor("energy_3", "energy"), text("price_3"), text("name_3"),
           text("currency"),
         ], "tariffs"),
-        group("Voltage, current and power limit", "mdi:sine-wave", [
+        group(tr("Voltage, current and power limit"), "mdi:sine-wave", [
           sensor("voltage", "voltage"), sensor("current", "current"),
           sensor("power_factor", "power_factor"), sensor("frequency", "frequency"),
           number("max_power", "kW"),
         ], "line"),
-        group("Three phases", "mdi:transmission-tower", PHASES.flatMap((p) =>
+        group(tr("Three phases"), "mdi:transmission-tower", PHASES.flatMap((p) =>
           ["power", "voltage", "current"].map((k) => sensor(`${k}_${p}`, k))), "phases"),
-        group("Display", "mdi:eye", [
+        group(tr("Display"), "mdi:eye", [
           { name: "default_range", selector: { select: { mode: "dropdown",
-            options: Object.entries(RANGES).map(([value, label]) => ({ value, label })) } } },
+            options: Object.entries(RANGES).map(([value, label]) => ({ value, label: tr(label) })) } } },
           flag("hide_solar"), flag("hide_battery"), flag("hide_inverter"),
           flag("hide_chart"), flag("hide_forecast"), flag("hide_readings"),
         ], "display"),
       ],
-      computeLabel: (s) => LABELS[s.name],
-      computeHelper: (s) => HELP[s.name],
+      computeLabel: (s) => label(s.name),
+      computeHelper: (s) => tr(HELP[s.name]),
     };
   }
 
@@ -643,22 +936,22 @@ class EnergyMeterCard extends EnergyBase {
   }
 
   _periodTable(title, rows) {
-    return `<table><tr><th>${title}</th><th>Today</th><th>Month</th><th>Year</th></tr>${rows.map(([name, f]) =>
+    return `<table><tr><th>${title}</th><th>${tr("Today")}</th><th>${tr("Month")}</th><th>${tr("Year")}</th></tr>${rows.map(([name, f]) =>
       `<tr><td>${name}</td>${this._periods().map((p) => `<td>${f(...p)}</td>`).join("")}</tr>`).join("")}</table>`;
   }
 
   _homeTable() {
     const c = this._config;
     if (!c.load_energy || !this._stats) return "";
-    const rows = [["Used, kWh", (...p) => this._kwh(this._sum(c.load_energy, ...p))]];
+    const rows = [[tr("Used, kWh"), (...p) => this._kwh(this._sum(c.load_energy, ...p))]];
     if (this._tariffs.length) {
-      rows.push(["From grid, kWh", (...p) => this._kwh(this._total(...p).kwh)]);
-      rows.push(["Without grid", (...p) => {
+      rows.push([tr("From grid, kWh"), (...p) => this._kwh(this._total(...p).kwh)]);
+      rows.push([tr("Without grid"), (...p) => {
         const used = this._sum(c.load_energy, ...p);
         return used > 0 ? `${this._f(Math.max(0, 1 - this._total(...p).kwh / used) * 100, 0)}%` : "–";
       }]);
     }
-    return this._periodTable("Home", rows) + this._noHistory([c.load_energy]);
+    return this._periodTable(tr("Home"), rows) + this._noHistory([c.load_energy]);
   }
 
   _renderBattery() {
@@ -666,38 +959,38 @@ class EnergyMeterCard extends EnergyBase {
     if (!c.battery_level && !c.battery_power) { el.className = ""; el.innerHTML = ""; return; }
     el.className = "part";
     const level = this._num(c.battery_level), w = this._batteryWatts();
-    const state = w == null ? "" : Math.abs(w) < 10 ? "Idle" : `${w > 0 ? "Charging" : "Discharging"} ${this._power(Math.abs(w)).join(" ")}`;
-    let html = `<div class="head"><span class="title">Battery</span><span class="muted">${state}</span></div>`;
+    const state = w == null ? "" : Math.abs(w) < 10 ? tr("Idle") : `${w > 0 ? tr("Charging") : tr("Discharging")} ${this._power(Math.abs(w)).join(" ")}`;
+    let html = `<div class="head"><span class="title">${tr("Battery")}</span><span class="muted">${state}</span></div>`;
     if (c.battery_level)
       html += `<div class="hero" data-entity="${esc(c.battery_level)}">${level ? this._f(level.v, 0) : "–"} <small>%</small></div>
         <div class="load bat"><i style="width:${level ? Math.max(0, Math.min(100, level.v)) : 0}%"></i></div>`;
     const cap = Number(c.battery_capacity) * 1000;
     if (cap > 0 && level && w != null && Math.abs(w) >= 50) {
       const h = (cap * (w > 0 ? 100 - level.v : level.v)) / 100 / Math.abs(w);
-      const text = h >= 48 ? "more than 2 days" : `${Math.floor(h)} h ${Math.round((h % 1) * 59)} min`;
-      html += `<div class="muted">${w > 0 ? "Full" : "Empty"} in about ${text} at this rate</div>`;
+      const text = h >= 48 ? tr("more than 2 days") : tr("{h} h {m} min", { h: Math.floor(h), m: Math.round((h % 1) * 59) });
+      html += `<div class="muted">${tr(w > 0 ? "Full in about {x} at this rate" : "Empty in about {x} at this rate", { x: text })}</div>`;
     }
-    const values = [["battery_voltage", "Voltage", 1], ["battery_current", "Current", 1]].filter(([k]) => c[k]);
+    const values = [["battery_voltage", tr("Voltage"), 1], ["battery_current", tr("Current"), 1]].filter(([k]) => c[k]);
     if (values.length) html += this._values(values);
     if (this._stats) {
-      const rows = [["battery_charge_energy", "Charged, kWh"], ["battery_discharge_energy", "Discharged, kWh"]].filter(([k]) => c[k]);
+      const rows = [["battery_charge_energy", tr("Charged, kWh")], ["battery_discharge_energy", tr("Discharged, kWh")]].filter(([k]) => c[k]);
       if (rows.length)
-        html += this._periodTable("Energy", rows.map(([k, n]) => [n, (...p) => this._kwh(this._sum(c[k], ...p))])) + this._noHistory(rows.map(([k]) => c[k]));
+        html += this._periodTable(tr("Energy"), rows.map(([k, n]) => [n, (...p) => this._kwh(this._sum(c[k], ...p))])) + this._noHistory(rows.map(([k]) => c[k]));
     }
     el.innerHTML = html;
   }
 
   _renderInverter() {
     const c = this._config, el = this._el("inverter");
-    const list = [["load_percent", "Load", 0], ["output_voltage", "Output voltage", 1], ["inverter_temperature", "Temperature", 0],
-      ["dcdc_temperature", "DC converter", 0]].filter(([k]) => c[k]);
+    const list = [["load_percent", tr("Load"), 0], ["output_voltage", tr("Output voltage"), 1], ["inverter_temperature", tr("Temperature"), 0],
+      ["dcdc_temperature", tr("DC converter"), 0]].filter(([k]) => c[k]);
     if (c.hide_inverter || (!list.length && !c.inverter_mode && !c.fault_count && !c.warning_count)) { el.className = ""; el.innerHTML = ""; return; }
     el.className = "part";
     const mode = c.inverter_mode && this._hass.states[c.inverter_mode]?.state;
     const off = !mode || ["unavailable", "unknown"].includes(mode);
-    const alerts = [["fault_count", "Active faults"], ["warning_count", "Active warnings"]].filter(([k]) => this._num(c[k])?.v > 0);
-    el.innerHTML = `<div class="head"><span class="title">Inverter</span>${
-      c.inverter_mode ? `<span class="muted" data-entity="${esc(c.inverter_mode)}">${off ? "Not connected" : `Mode: ${esc(mode)}`}</span>` : ""}</div>
+    const alerts = [["fault_count", tr("Active faults")], ["warning_count", tr("Active warnings")]].filter(([k]) => this._num(c[k])?.v > 0);
+    el.innerHTML = `<div class="head"><span class="title">${tr("Inverter")}</span>${
+      c.inverter_mode ? `<span class="muted" data-entity="${esc(c.inverter_mode)}">${off ? tr("Not connected") : tr("Mode: {x}", { x: esc(tr(mode)) })}</span>` : ""}</div>
       ${list.length ? this._values(list) : ""}${alerts.map(([k, n]) =>
         `<div class="note alert" data-entity="${esc(c[k])}">${n}: ${this._f(this._num(c[k]).v, 0)}</div>`).join("")}`;
   }
@@ -712,33 +1005,33 @@ class EnergyMeterCard extends EnergyBase {
       if (parts.length && parts.every((x) => x != null)) watts = parts.reduce((a, b) => a + b, 0);
     }
     if (watts != null && c.grid_invert) watts = -watts;
-    let html = `<div class="head"><span class="title">${esc(c.title || "Electricity")}</span></div>`;
+    let html = `<div class="head"><span class="title">${esc(tr(c.title || "Electricity"))}</span></div>`;
     if (c.load_power) {
       const home = this._watts(c.load_power), [v, u] = home == null ? ["–", ""] : this._power(home);
       const rated = this._watts(c.rated_power);
-      html += `<div class="muted" style="margin-top:8px">Home uses now</div>
+      html += `<div class="muted" style="margin-top:8px">${tr("Home uses now")}</div>
         <div class="hero" style="margin-top:0" data-entity="${esc(c.load_power)}">${v} <small>${u}</small></div>
-        ${this._bar(home, c.max_power || (rated ? rated / 1000 : 0), "", "Over the limit: ")}`;
+        ${this._bar(home, c.max_power || (rated ? rated / 1000 : 0), "", tr("Over the limit: "))}`;
       const flow = (id, w, name, plus, minus) => id ? `<div data-entity="${esc(id)}"><span class="muted">${name}</span>
-        <b>${w == null ? "–" : this._power(Math.abs(w)).join(" ")}</b><div class="muted">${w == null ? "" : Math.abs(w) < 10 ? "Idle" : w > 0 ? plus : minus}</div></div>` : "";
-      html += `<div class="values">${flow(c.solar_power, this._watts(c.solar_power), "Solar", "Producing", "Idle")}
-        ${flow(c.battery_power, this._batteryWatts(), "Battery", "Charging", "Discharging")}
-        ${flow(c.power, watts, "Grid", "Importing", "Exporting")}</div>`;
+        <b>${w == null ? "–" : this._power(Math.abs(w)).join(" ")}</b><div class="muted">${w == null ? "" : Math.abs(w) < 10 ? tr("Idle") : w > 0 ? plus : minus}</div></div>` : "";
+      html += `<div class="values">${flow(c.solar_power, this._watts(c.solar_power), tr("Solar"), tr("Producing"), tr("Idle"))}
+        ${flow(c.battery_power, this._batteryWatts(), tr("Battery"), tr("Charging"), tr("Discharging"))}
+        ${flow(c.power, watts, tr("Grid"), tr("Importing"), tr("Exporting"))}</div>`;
     } else if (c.power || PHASES.some((p) => c[`power_${p}`])) {
       const [v, u] = watts == null ? ["–", ""] : this._power(watts);
       html += `<div class="hero" ${c.power ? `data-entity="${esc(c.power)}"` : ""}>${v} <small>${u}</small></div>`;
-      html += this._bar(watts, c.max_power, "", "Over the limit: ");
+      html += this._bar(watts, c.max_power, "", tr("Over the limit: "));
     }
     const cell = (id, digits) => this._cell(id, digits);
     const grid = c.load_power ? "Grid " : "";
-    const values = [["voltage", grid ? "Grid voltage" : "Voltage", 1], ["current", "Current", 2], ["power_factor", "Power factor", 2], ["frequency", grid ? "Grid frequency" : "Frequency", 2]]
+    const values = [["voltage", grid ? tr("Grid voltage") : tr("Voltage"), 1], ["current", tr("Current"), 2], ["power_factor", tr("Power factor"), 2], ["frequency", grid ? tr("Grid frequency") : tr("Frequency"), 2]]
       .filter(([k]) => c[k]);
     if (values.length)
       html += `<div class="values">${values.map(([k, n, d]) =>
         `<div data-entity="${esc(c[k])}"><span class="muted">${n}</span><b>${cell(c[k], d)}</b></div>`).join("")}</div>`;
     if (phases.length) {
-      const cols = [["power", "Power"], ["voltage", "Voltage"], ["current", "Current"]].filter(([k]) => phases.some((p) => c[`${k}_${p}`]));
-      html += `<table><tr><th>Phase</th>${cols.map(([, n]) => `<th>${n}</th>`).join("")}</tr>${phases.map((p) =>
+      const cols = [["power", tr("Power")], ["voltage", tr("Voltage")], ["current", tr("Current")]].filter(([k]) => phases.some((p) => c[`${k}_${p}`]));
+      html += `<table><tr><th>${tr("Phase")}</th>${cols.map(([, n]) => `<th>${n}</th>`).join("")}</tr>${phases.map((p) =>
         `<tr><td>${p.toUpperCase()}</td>${cols.map(([k]) => {
           const id = c[`${k}_${p}`];
           if (!id) return "<td>–</td>";
@@ -753,7 +1046,7 @@ class EnergyMeterCard extends EnergyBase {
     const el = this._el("totals");
     if (!this._tariffs.length) {
       const c = this._config;
-      el.innerHTML = c.solar_energy || c.solar_power || c.load_power || c.battery_level ? this._homeTable() : `<div class="note">Choose your inverter or an energy sensor (kWh) in the card settings.</div>`;
+      el.innerHTML = c.solar_energy || c.solar_power || c.load_power || c.battery_level ? this._homeTable() : `<div class="note">${tr("Choose your inverter or an energy sensor (kWh) in the card settings.")}</div>`;
       return;
     }
     // A counter that restarts every day has no meter reading worth showing.
@@ -761,16 +1054,16 @@ class EnergyMeterCard extends EnergyBase {
       const a = this._hass.states[t.id]?.attributes || {};
       return a.cycle || /[._](today|daily)(_\d+)?$/.test(t.id);
     });
-    const readings = (withMonth, from) => this._config.hide_readings || daily ? "" : `<table><tr><th>Meter</th><th>Reading</th>${withMonth ? "<th>This month</th><th>Cost</th>" : ""}</tr>${
+    const readings = (withMonth, from) => this._config.hide_readings || daily ? "" : `<table><tr><th>${tr("Meter")}</th><th>${tr("Reading")}</th>${withMonth ? `<th>${tr("This month")}</th><th>${tr("Cost")}</th>` : ""}</tr>${
       this._tariffs.map((t) => {
         const n = this._num(t.id), p = this._price(t);
         const month = withMonth ? this._sum(t.id, "day", from) : 0;
-        const name = this._tariffs.length > 1 ? t.name : this._config.name_1 || "Total";
-        return `<tr data-entity="${esc(t.id)}"><td>${esc(name)}</td><td>${n ? `${this._f(n.v, 1)} ${esc(n.unit)}` : "–"}</td>${
-          withMonth ? `<td>${this._kwh(month)} kWh</td><td>${p == null ? "–" : this._money(month * p)}</td>` : ""}</tr>`;
+        const name = this._tariffs.length > 1 ? t.name : this._config.name_1 || tr("Total");
+        return `<tr data-entity="${esc(t.id)}"><td>${esc(name)}</td><td>${n ? `${this._f(n.v, 1)} ${esc(tr(n.unit))}` : "–"}</td>${
+          withMonth ? `<td>${this._kwh(month)} ${tr("kWh")}</td><td>${p == null ? "–" : this._money(month * p)}</td>` : ""}</tr>`;
       }).join("")}</table>`;
     if (!this._stats) {
-      el.innerHTML = readings(false) + (this._error ? `<div class="note">Could not load history: ${esc(this._error)}</div>` : "");
+      el.innerHTML = readings(false) + (this._error ? `<div class="note">${tr("Could not load history: {x}", { x: esc(this._error) })}</div>` : "");
       return;
     }
     const now = new Date(), [y, m, d] = [now.getFullYear(), now.getMonth(), now.getDate()];
@@ -786,17 +1079,17 @@ class EnergyMeterCard extends EnergyBase {
     const empty = this._noHistory(this._tariffs.map((t) => t.id));
     const home = this._homeTable();
     el.innerHTML = `${home}<div class="tiles">
-      ${tile(home ? "Grid today" : "Today", today, `Yesterday ${this._kwh(yesterday.kwh)}`)}
-      ${tile("This month", month, `Last month ${this._kwh(last.kwh)}`)}
-      ${this._config.hide_forecast ? "" : tile("Month forecast", enough ? { kwh: month.kwh * k, cost: month.cost == null ? null : month.cost * k } : null, enough ? "At the current pace" : "Ready after 3 days")}
-      ${tile("This year", year, `Since ${this._date(new Date(y, 0, 1), { month: "short", day: "numeric" })}`)}
+      ${tile(home ? tr("Grid today") : tr("Today"), today, tr("Yesterday {x}", { x: this._kwh(yesterday.kwh) }))}
+      ${tile(tr("This month"), month, tr("Last month {x}", { x: this._kwh(last.kwh) }))}
+      ${this._config.hide_forecast ? "" : tile(tr("Month forecast"), enough ? { kwh: month.kwh * k, cost: month.cost == null ? null : month.cost * k } : null, enough ? tr("At the current pace") : tr("Ready after 3 days"))}
+      ${tile(tr("This year"), year, tr("Since {x}", { x: this._date(new Date(y, 0, 1), { month: "short", day: "numeric" }) }))}
       </div>${readings(true, monthStart)}${
       empty}${
-      this._error ? `<div class="note">Could not refresh history: ${esc(this._error)}</div>` : ""}`;
+      this._error ? `<div class="note">${tr("Could not refresh history: {x}", { x: esc(this._error) })}</div>` : ""}`;
   }
 
   _tile(name, kwh, money, sub) {
-    return `<div><span class="muted">${name}</span><b>${kwh != null ? `${this._kwh(kwh)} <small>kWh</small>` : "–"}</b>
+    return `<div><span class="muted">${name}</span><b>${kwh != null ? `${this._kwh(kwh)} <small>${tr("kWh")}</small>` : "–"}</b>
       ${money != null ? `<div>${this._money(money)}</div>` : ""}<div class="muted">${sub}</div></div>`;
   }
 
@@ -805,15 +1098,15 @@ class EnergyMeterCard extends EnergyBase {
     el.parentElement.classList.toggle("only", this._solarOnly);
     if (!c.solar_energy && !c.solar_power) { el.innerHTML = ""; el.parentElement.hidden = true; return; }
     el.parentElement.hidden = false;
-    let html = `<div class="head"><span class="title">${esc(c.solar_title || "Solar")}</span></div>`;
+    let html = `<div class="head"><span class="title">${esc(c.solar_title || tr("Solar"))}</span></div>`;
     if (c.solar_power) {
       const w = this._watts(c.solar_power), [v, u] = w == null ? ["–", ""] : this._power(w);
       html += `<div class="hero" data-entity="${esc(c.solar_power)}">${v} <small>${u}</small></div>${this._bar(w, c.solar_max_power, "sun")}`;
     }
-    const inputs = [["pv1_power", "Input 1", 0], ["pv2_power", "Input 2", 0]].filter(([k]) => c[k]);
+    const inputs = [["pv1_power", tr("Input 1"), 0], ["pv2_power", tr("Input 2"), 0]].filter(([k]) => c[k]);
     if (inputs.length) html += this._values(inputs);
     if (c.solar_energy && !this._stats && this._error && !this._tariffs.length)
-      html += `<div class="note">Could not load history: ${esc(this._error)}</div>`;
+      html += `<div class="note">${tr("Could not load history: {x}", { x: esc(this._error) })}</div>`;
     if (c.solar_energy && this._stats) {
       const n = new Date(), [y, m, d] = [n.getFullYear(), n.getMonth(), n.getDate()];
       const today = this._solar("hour", new Date(y, m, d));
@@ -821,20 +1114,20 @@ class EnergyMeterCard extends EnergyBase {
       const year = this._solar("month", new Date(y, 0, 1));
       const yesterday = this._sum(c.solar_energy, "hour", new Date(y, m, d - 1), new Date(y, m, d));
       const last = this._sum(c.solar_energy, "day", new Date(y, m - 1, 1), new Date(y, m, 1));
-      html += `<div class="tiles">${this._tile("Produced today", today.made, null, `Yesterday ${this._kwh(yesterday)}`)}
-        ${this._tile("This month", month.made, null, `Last month ${this._kwh(last)}`)}
-        ${this._tile("This year", year.made, null, `Since ${this._date(new Date(y, 0, 1), { month: "short", day: "numeric" })}`)}</div>`;
+      html += `<div class="tiles">${this._tile(tr("Produced today"), today.made, null, tr("Yesterday {x}", { x: this._kwh(yesterday) }))}
+        ${this._tile(tr("This month"), month.made, null, tr("Last month {x}", { x: this._kwh(last) }))}
+        ${this._tile(tr("This year"), year.made, null, tr("Since {x}", { x: this._date(new Date(y, 0, 1), { month: "short", day: "numeric" }) }))}</div>`;
       if (c.export_energy) {
         const cols = [today, month, year];
         const row = (name, f) => `<tr><td>${name}</td>${cols.map((x) => `<td>${f(x)}</td>`).join("")}</tr>`;
-        html += `<table><tr><th>Balance</th><th>Today</th><th>Month</th><th>Year</th></tr>
-          ${row(c.battery_level || c.battery_power ? "Used or stored, kWh" : "Self-used, kWh", (x) => this._kwh(x.used))}${row("Sent to grid, kWh", (x) => this._kwh(x.sent))}
-          ${this._tariffs.length && !c.load_energy ? row("Solar share of use", (x) => (x.share == null ? "–" : `${this._f(x.share, 0)}%`)) : ""}
-          ${today.saved != null ? row("Saved", (x) => this._money(x.saved)) : ""}
-          ${today.income != null ? row("Export income", (x) => this._money(x.income)) : ""}</table>`;
+        html += `<table><tr><th>${tr("Balance")}</th><th>${tr("Today")}</th><th>${tr("Month")}</th><th>${tr("Year")}</th></tr>
+          ${row(c.battery_level || c.battery_power ? tr("Used or stored, kWh") : tr("Self-used, kWh"), (x) => this._kwh(x.used))}${row(tr("Sent to grid, kWh"), (x) => this._kwh(x.sent))}
+          ${this._tariffs.length && !c.load_energy ? row(tr("Solar share of use"), (x) => (x.share == null ? "–" : `${this._f(x.share, 0)}%`)) : ""}
+          ${today.saved != null ? row(tr("Saved"), (x) => this._money(x.saved)) : ""}
+          ${today.income != null ? row(tr("Export income"), (x) => this._money(x.income)) : ""}</table>`;
       }
       html += this._noHistory([c.solar_energy, c.export_energy].filter(Boolean));
-      if (this._error && !this._tariffs.length) html += `<div class="note">Could not refresh history: ${esc(this._error)}</div>`;
+      if (this._error && !this._tariffs.length) html += `<div class="note">${tr("Could not refresh history: {x}", { x: esc(this._error) })}</div>`;
     }
     el.innerHTML = html;
   }
@@ -858,12 +1151,12 @@ class EnergyMeterCard extends EnergyBase {
   _renderCharts() {
     const c = this._config;
     this._data = {};
-    this._renderChart("use", this._tariffs.length > 0, this._tariffs, c.load_energy ? "No grid energy recorded for this period yet." : "No consumption recorded for this period yet.",
+    this._renderChart("use", this._tariffs.length > 0, this._tariffs, c.load_energy ? tr("No grid energy recorded for this period yet.") : tr("No consumption recorded for this period yet."),
       (...a) => ({ parts: this._tariffs.map((t) => this._sum(t.id, ...a)), cost: this._total(...a).cost }));
     const both = !!c.export_energy;
     this._renderChart("solar", !!c.solar_energy,
-      both ? [{ name: c.battery_level || c.battery_power ? "Used or stored" : "Self-used", color: "var(--sun)" }, { name: "Sent to grid", color: "var(--sent)" }] : [{ name: "Produced", color: "var(--sun)" }],
-      "No solar energy recorded for this period yet.",
+      both ? [{ name: c.battery_level || c.battery_power ? tr("Used or stored") : tr("Self-used"), color: "var(--sun)" }, { name: tr("Sent to grid"), color: "var(--sent)" }] : [{ name: tr("Produced"), color: "var(--sun)" }],
+      tr("No solar energy recorded for this period yet."),
       (...a) => { const x = this._solar(...a); return { parts: both ? [x.used, x.sent] : [x.made], cost: null }; });
   }
 
@@ -873,13 +1166,13 @@ class EnergyMeterCard extends EnergyBase {
     const data = (this._data[key] = { series, rows: this._buckets(ui.range, values) }).rows;
     const peak = Math.max(...data.map((b) => b.total));
     let html = `<div class="bar"><div>${Object.entries(RANGES).map(([r, n]) =>
-      `<button data-chart="${key}" data-range="${r}" aria-pressed="${ui.range === r}">${n}</button>`).join("")}</div>
-      <button data-chart="${key}" data-table aria-pressed="${!!ui.table}">Table</button></div>`;
+      `<button data-chart="${key}" data-range="${r}" aria-pressed="${ui.range === r}">${tr(n)}</button>`).join("")}</div>
+      <button data-chart="${key}" data-table aria-pressed="${!!ui.table}">${tr("Table")}</button></div>`;
     const multi = series.length > 1, costs = data.some((b) => b.cost != null);
     if (!(peak > 0)) {
       html += `<div class="note">${emptyText}</div>`;
     } else if (ui.table) {
-      html += `<table><tr><th>Period</th>${multi ? series.map((t) => `<th>${esc(t.name)}</th>`).join("") : ""}<th>kWh</th>${costs ? "<th>Cost</th>" : ""}</tr>${
+      html += `<table><tr><th>${tr("Period")}</th>${multi ? series.map((t) => `<th>${esc(t.name)}</th>`).join("") : ""}<th>${tr("kWh")}</th>${costs ? `<th>${tr("Cost")}</th>` : ""}</tr>${
         data.filter((b) => b.total).reverse().map((b) => `<tr><td>${esc(b.label)}</td>${multi ? b.parts.map((v) => `<td>${this._kwh(v)}</td>`).join("") : ""}
           <td>${this._kwh(b.total)}</td>${costs ? `<td>${this._money(b.cost)}</td>` : ""}</tr>`).join("")}</table>`;
     } else {
@@ -887,12 +1180,12 @@ class EnergyMeterCard extends EnergyBase {
       const step = [1, 2, 2.5, 5, 10].find((s) => s * mag >= raw) * mag;
       const top = Math.ceil(peak / step - 1e-9) * step;
       if (multi) html += `<div class="legend">${series.map((t) => `<span><i class="dot" style="background:${t.color}"></i>${esc(t.name)}</span>`).join("")}</div>`;
-      html += `<div class="muted" style="margin-top:12px">kWh</div><div class="plot">`;
+      html += `<div class="muted" style="margin-top:12px">${tr("kWh")}</div><div class="plot">`;
       for (let v = 0; v <= top + step / 2; v += step)
         html += `<div class="grid" style="bottom:${(v / top) * 100}%"><span>${this._f(v, 3)}</span></div>`;
       html += `<div class="cols">${data.map((b, i) => {
         const last = b.parts.reduce((a, v, j) => (v > 0 ? j : a), -1);
-        return `<div class="col" tabindex="0" role="img" data-chart="${key}" data-i="${i}" aria-label="${esc(b.label)}: ${this._kwh(b.total)} kWh">${
+        return `<div class="col" tabindex="0" role="img" data-chart="${key}" data-i="${i}" aria-label="${esc(b.label)}: ${this._kwh(b.total)} ${tr("kWh")}">${
           b.parts.map((v, j) => (v > 0 ? `<div class="seg ${j === last ? "top" : ""}" style="height:${(v / top) * 100}%;background-color:${series[j].color}"></div>` : "")).join("")}
           ${b.tick ? `<em>${esc(b.tick)}</em>` : ""}</div>`;
       }).join("")}</div><div class="tip" hidden></div></div>`;
@@ -906,7 +1199,7 @@ class EnergyMeterCard extends EnergyBase {
     const tip = col.closest(".plot").querySelector(".tip");
     const { series, rows } = this._data[col.dataset.chart], b = rows[col.dataset.i];
     tip.hidden = false;
-    tip.innerHTML = `${esc(b.label)}<b>${this._kwh(b.total)} kWh${b.cost != null ? ` · ${this._money(b.cost)}` : ""}</b>${
+    tip.innerHTML = `${esc(b.label)}<b>${this._kwh(b.total)} ${tr("kWh")}${b.cost != null ? ` · ${this._money(b.cost)}` : ""}</b>${
       series.length > 1 ? series.map((t, j) => `<div><i class="dot" style="background:${t.color}"></i>${esc(t.name)} ${this._kwh(b.parts[j])}</div>`).join("") : ""}`;
     const width = tip.parentElement.clientWidth;
     const x = col.offsetLeft + col.offsetWidth / 2 - tip.offsetWidth / 2;
@@ -973,10 +1266,10 @@ const ICONS = { solar: "mdi:solar-power-variant", battery: "mdi:battery", grid: 
 const PERIODS = { today: "Today", month: "This month", year: "This year", total: "All time" };
 const select = (name, options, multiple) => ({
   name, selector: { select: { mode: multiple ? "list" : "dropdown", ...(multiple ? { multiple: true } : {}),
-    options: Object.entries(options).map(([value, label]) => ({ value, label })) } },
+    options: Object.entries(options).map(([value, label]) => ({ value, label: tr(label) })) } },
 });
 const DEVICE = { name: "device", selector: { device: { filter: [{ integration: "eybond_local" }] } } };
-const section = (title, icon, schema) => ({ type: "expandable", name: title, title, icon, flatten: true, schema });
+const section = (title, icon, schema) => ({ type: "expandable", name: title, title: tr(title), icon, flatten: true, schema });
 const NEW_LABELS = {
   metric: "What to show", entity: "Or choose any sensor", period: "Period", icon: "Icon", offset: "Add to the total (kWh)",
   hide_chart: "Hide small chart", hide_motion: "Turn off moving dots", params: "Values under the diagram",
@@ -989,7 +1282,7 @@ const NEW_HELP = {
   params: "Pick any sensors, in the order you want.",
 };
 const form = (schema) => ({
-  schema, computeLabel: (s) => NEW_LABELS[s.name] || LABELS[s.name], computeHelper: (s) => NEW_HELP[s.name],
+  schema, computeLabel: (s) => tr(NEW_LABELS[s.name]) || label(s.name), computeHelper: (s) => tr(NEW_HELP[s.name]),
 });
 
 // A ring made of parts: [{ share: 0..1, color }].
@@ -1014,16 +1307,16 @@ class SmallCard extends EnergyBase {
     const s = this._hass.states[id], full = s?.attributes.friendly_name || id;
     const d = this._hass.devices?.[this._hass.entities?.[id]?.device_id], dev = d?.name_by_user || d?.name;
     const name = dev && full.startsWith(`${dev} `) ? full.slice(dev.length + 1) : full;
-    return name.replace(/^Estimated (.+) Today$/, "$1 Today");
+    return this._hass.entities?.[id]?.platform === "eybond_local" ? tr(name.replace(/^Estimated (.+) Today$/, "$1 Today")) : name;
   }
 
   _state(id) {
     const s = this._hass.states[id];
     if (!s || ["unknown", "unavailable"].includes(s.state)) return "–";
     const n = this._num(id);
-    if (!n || !/^-?[\d.]+(e-?\d+)?$/i.test(s.state)) return esc(this._hass.formatEntityState?.(s) || s.state);
+    if (!n || !/^-?[\d.]+(e-?\d+)?$/i.test(s.state)) return esc(tr(this._hass.formatEntityState?.(s) || s.state));
     if (s.attributes.device_class === "power") return this._power(this._watts(id)).join(" ");
-    return `${n.unit === "kWh" ? this._kwh(n.v) : this._f(n.v, Math.abs(n.v) >= 1000 ? 0 : 1 + (n.unit === "Hz"))} ${esc(n.unit)}`;
+    return `${n.unit === "kWh" ? this._kwh(n.v) : this._f(n.v, Math.abs(n.v) >= 1000 ? 0 : 1 + (n.unit === "Hz"))} ${esc(tr(n.unit))}`;
   }
 
   _rows(ids) {
@@ -1038,14 +1331,14 @@ class SmallCard extends EnergyBase {
   _range(period) {
     const n = new Date(), [y, m, d] = [n.getFullYear(), n.getMonth(), n.getDate()];
     return {
-      today: ["hour", new Date(y, m, d), new Date(y, m, d - 1), 24, (i) => new Date(y, m, d, i), n.getHours(), "Yesterday"],
-      month: ["day", new Date(y, m, 1), new Date(y, m - 1, 1), new Date(y, m + 1, 0).getDate(), (i) => new Date(y, m, 1 + i), d - 1, "Last month"],
+      today: ["hour", new Date(y, m, d), new Date(y, m, d - 1), 24, (i) => new Date(y, m, d, i), n.getHours(), tr("Yesterday")],
+      month: ["day", new Date(y, m, 1), new Date(y, m - 1, 1), new Date(y, m + 1, 0).getDate(), (i) => new Date(y, m, 1 + i), d - 1, tr("Last month")],
       year: ["month", new Date(y, 0, 1), null, 12, (i) => new Date(y, i, 1), m, ""],
       total: ["month", new Date(2015, 0, 1), null, 12, (i) => new Date(y, m - 11 + i, 1), 11, ""],
     }[period] || this._range("today");
   }
 
-  _empty() { return `<div class="note">Choose your inverter or a sensor in the card settings.</div>`; }
+  _empty() { return `<div class="note">${tr("Choose your inverter or a sensor in the card settings.")}</div>`; }
 }
 
 // ---------- power flow ----------
@@ -1057,12 +1350,12 @@ class EnergyFlowCard extends SmallCard {
     return form([
       text("title"), DEVICE,
       { name: "params", selector: { entity: { multiple: true, filter: { domain: "sensor" } } } },
-      section("Sensors", "mdi:tune", [
+      section(tr("Sensors"), "mdi:tune", [
         sensor("load_power", "power"), sensor("solar_power", "power"), sensor("battery_power", "power"), flag("battery_invert"),
         sensor("battery_level", "battery"), sensor("power", "power"), flag("grid_invert"),
         sensor("load_energy", "energy"), sensor("solar_energy", "energy"),
       ]),
-      section("Display", "mdi:eye", [flag("hide_solar"), flag("hide_battery"), flag("hide_motion")]),
+      section(tr("Display"), "mdi:eye", [flag("hide_solar"), flag("hide_battery"), flag("hide_motion")]),
     ]);
   }
 
@@ -1077,15 +1370,15 @@ class EnergyFlowCard extends SmallCard {
     let grid = this._watts(c.power);
     if (grid != null && c.grid_invert) grid = -grid;
     const home = this._watts(c.load_power);
-    const today = (id) => id && this._stats ? `${this._kwh(this._sum(id, ...this._range("today").slice(0, 2)))} kWh today` : "";
-    const word = (w, plus, minus) => (w == null ? "No data" : Math.abs(w) < 10 ? "Idle" : w > 0 ? plus : minus);
+    const today = (id) => id && this._stats ? tr("{x} kWh today", { x: this._kwh(this._sum(id, ...this._range("today").slice(0, 2))) }) : "";
+    const word = (w, plus, minus) => (w == null ? tr("No data") : Math.abs(w) < 10 ? tr("Idle") : w > 0 ? plus : minus);
     const level = this._num(c.battery_level);
     // flow: watts towards the home (positive) or away from it (negative)
     const nodes = [
-      c.solar_power && { kind: "solar", id: c.solar_power, name: "Solar", w: solar, flow: Math.max(0, solar || 0), sub: today(c.solar_energy) || word(solar, "Producing", "Idle") },
-      c.battery_power && { kind: "battery", id: c.battery_power, name: `Battery${level ? ` ${this._f(level.v, 0)}%` : ""}`, w: battery, flow: -(battery || 0), sub: word(battery, "Charging", "Discharging"),
+      c.solar_power && { kind: "solar", id: c.solar_power, name: tr("Solar"), w: solar, flow: Math.max(0, solar || 0), sub: today(c.solar_energy) || word(solar, tr("Producing"), tr("Idle")) },
+      c.battery_power && { kind: "battery", id: c.battery_power, name: `${tr("Battery")}${level ? ` ${this._f(level.v, 0)}%` : ""}`, w: battery, flow: -(battery || 0), sub: word(battery, tr("Charging"), tr("Discharging")),
         icon: level ? `mdi:battery${level.v >= 95 ? "" : level.v < 10 ? "-outline" : `-${Math.floor(level.v / 10) * 10}`}` : "" },
-      c.power && { kind: "grid", id: c.power, name: "Grid", w: grid, flow: grid || 0, sub: word(grid, "Importing", "Exporting") },
+      c.power && { kind: "grid", id: c.power, name: tr("Grid"), w: grid, flow: grid || 0, sub: word(grid, tr("Importing"), tr("Exporting")) },
     ].filter(Boolean);
     if (!nodes.length && !c.load_power) { el.innerHTML = this._empty(); return; }
 
@@ -1100,15 +1393,15 @@ class EnergyFlowCard extends SmallCard {
     const path = (i) => { const y = h * (i + 0.5); return `M0,${y} C55,${y} 45,${H / 2} 100,${H / 2}`; };
     const speed = (w) => Math.max(1.6, 5 - Math.abs(w) / 1200).toFixed(1);
     const mode = this._hass.states[c.inverter_mode]?.state, warn = (this._num(c.fault_count)?.v || 0) + (this._num(c.warning_count)?.v || 0);
-    const chip = warn > 0 ? `<span class="chip warn" data-entity="${esc(this._num(c.fault_count)?.v > 0 ? c.fault_count : c.warning_count)}">Warnings: ${warn}</span>`
-      : mode ? `<span class="chip" data-entity="${esc(c.inverter_mode)}">${["unavailable", "unknown"].includes(mode) ? "Not connected" : esc(mode)}</span>` : "";
-    const html = `<div class="top"><span class="title">${esc(c.title || "Power flow")}</span>${chip}</div>
+    const chip = warn > 0 ? `<span class="chip warn" data-entity="${esc(this._num(c.fault_count)?.v > 0 ? c.fault_count : c.warning_count)}">${tr("Warnings: {x}", { x: warn })}</span>`
+      : mode ? `<span class="chip" data-entity="${esc(c.inverter_mode)}">${["unavailable", "unknown"].includes(mode) ? tr("Not connected") : esc(tr(mode))}</span>` : "";
+    const html = `<div class="top"><span class="title">${esc(tr(c.title || "Power flow"))}</span>${chip}</div>
       <div class="flow ${c.hide_motion ? "still" : ""}"><div>${nodes.map((n) => `<div class="src" data-entity="${esc(n.id)}">${this._tile2(n.kind, n.icon)}
         <div><span class="muted">${n.name}</span><b>${n.w == null ? "–" : this._power(Math.abs(n.w)).join(" ")}</b><span class="muted">${n.sub}</span></div></div>`).join("")}</div>
       <svg class="lines" height="${H}" viewBox="0 0 100 ${H || 1}" preserveAspectRatio="none" aria-hidden="true">${
         nodes.map((_, i) => `<path d="${path(i)}"/>`).join("")}${
         nodes.map((n, i) => (Math.abs(n.flow) >= 10 ? `<path class="run ${n.flow < 0 ? "back" : ""}" d="${path(i)}" style="--c:${COLORS[n.kind]};--t:${speed(n.flow)}s"/>` : "")).join("")}</svg>
-      <div class="home" data-entity="${esc(c.load_power)}" style="--ring:120px">${ring(shares, 9, `<ha-icon icon="${ICONS.home}"></ha-icon><b>${home == null ? "–" : this._power(home).join(" ")}</b><span class="muted">Home</span>`)}
+      <div class="home" data-entity="${esc(c.load_power)}" style="--ring:120px">${ring(shares, 9, `<ha-icon icon="${ICONS.home}"></ha-icon><b>${home == null ? "–" : this._power(home).join(" ")}</b><span class="muted">${tr("Home")}</span>`)}
         <div class="muted" style="margin-top:6px">${today(c.load_energy)}</div></div></div>
       ${c.params?.length ? `<div style="margin-top:12px">${this._rows(c.params)}</div>` : ""}`;
     if (html !== this._html || !el.firstChild) el.innerHTML = this._html = html;
@@ -1133,7 +1426,7 @@ class EnergyCounterCard extends SmallCard {
       DEVICE, select("metric", Object.fromEntries(Object.entries(COUNTERS).map(([k, v]) => [k, v[1]]))),
       sensor("entity", "energy"), select("period", PERIODS), text("title"),
       { name: "icon", selector: { icon: {} } },
-      section("Cost and total", "mdi:cash", [text("price"), text("currency"), { name: "offset", selector: { number: { step: 0.1, mode: "box", unit_of_measurement: "kWh" } } }]),
+      section(tr("Cost and total"), "mdi:cash", [text("price"), text("currency"), { name: "offset", selector: { number: { step: 0.1, mode: "box", unit_of_measurement: tr("kWh") } } }]),
       flag("hide_chart"),
     ]);
   }
@@ -1160,14 +1453,14 @@ class EnergyCounterCard extends SmallCard {
     let bars = "";
     if (!c.hide_chart && this._stats) {
       const v = Array.from({ length: count }, (_, i) => this._sum(id, step, at(i), at(i + 1))), top = Math.max(...v);
-      if (top > 0) bars = `<div class="spark" style="--c:${color}" role="img" aria-label="Chart by ${step}">${v.map((x, i) =>
-        `<i class="${i === now ? "now" : ""}" title="${esc(this._date(at(i), step === "hour" ? { hour: "2-digit", minute: "2-digit" } : step === "day" ? { day: "numeric", month: "short" } : { month: "long", year: "numeric" }))}: ${this._kwh(x)} kWh" style="height:${x > 0 ? Math.max(4, (x / top) * 100) : 0}%"></i>`).join("")}</div>`;
+      if (top > 0) bars = `<div class="spark" style="--c:${color}" role="img" aria-label="${tr("Chart")}">${v.map((x, i) =>
+        `<i class="${i === now ? "now" : ""}" title="${esc(this._date(at(i), step === "hour" ? { hour: "2-digit", minute: "2-digit" } : step === "day" ? { day: "numeric", month: "short" } : { month: "long", year: "numeric" }))}: ${this._kwh(x)} ${tr("kWh")}" style="height:${x > 0 ? Math.max(4, (x / top) * 100) : 0}%"></i>`).join("")}</div>`;
     }
-    const foot = before && this._stats ? `${beforeName} ${this._kwh(this._sum(id, step, before, from))} kWh` : "";
+    const foot = before && this._stats ? `${beforeName} ${this._kwh(this._sum(id, step, before, from))} ${tr("kWh")}` : "";
     el.innerHTML = `<div class="counter" data-entity="${esc(id)}"><div class="top">${this._tile2(c.entity ? "home" : kind, c.icon || (c.entity ? "mdi:counter" : ""))}
-        <div style="min-width:0"><div class="title">${esc(c.title || (c.entity ? this._name(id) : label))}</div><div class="muted">${PERIODS[period]}</div></div></div>
-      <div class="big">${kwh == null ? "–" : this._kwh(kwh)} <small>kWh</small></div>${price != null && kwh != null ? `<div>${this._money(kwh * price)}</div>` : ""}
-      ${bars}<div class="muted">${foot}</div>${this._stats ? this._noHistory([id]) : this._error ? `<div class="note">Could not load history: ${esc(this._error)}</div>` : ""}</div>`;
+        <div style="min-width:0"><div class="title">${esc(c.title || (c.entity ? this._name(id) : tr(label)))}</div><div class="muted">${tr(PERIODS[period])}</div></div></div>
+      <div class="big">${kwh == null ? "–" : this._kwh(kwh)} <small>${tr("kWh")}</small></div>${price != null && kwh != null ? `<div>${this._money(kwh * price)}</div>` : ""}
+      ${bars}<div class="muted">${foot}</div>${this._stats ? this._noHistory([id]) : this._error ? `<div class="note">${tr("Could not load history: {x}", { x: esc(this._error) })}</div>` : ""}</div>`;
   }
 }
 
@@ -1185,8 +1478,8 @@ class EnergyGaugeCard extends SmallCard {
   static getConfigForm() {
     return form([
       DEVICE, select("metric", Object.fromEntries(Object.entries(GAUGES).map(([k, v]) => [k, v[0]]))),
-      select("period", { today: "Today", month: "This month", year: "This year" }), any("entity"), text("title"),
-      section("Scale and warnings", "mdi:gauge", ["min", "max", "low", "high"].map((name) => ({ name, selector: { number: { step: "any", mode: "box" } } }))),
+      select("period", { today: tr("Today"), month: tr("This month"), year: tr("This year") }), any("entity"), text("title"),
+      section(tr("Scale and warnings"), "mdi:gauge", ["min", "max", "low", "high"].map((name) => ({ name, selector: { number: { step: "any", mode: "box" } } }))),
     ]);
   }
 
@@ -1202,15 +1495,15 @@ class EnergyGaugeCard extends SmallCard {
     const c = this._config, el = this._el("root"), metric = GAUGES[c.metric] ? c.metric : "battery";
     const [label, kind] = GAUGES[metric], period = { month: 1, year: 1 }[c.period] ? c.period : "today";
     const sum = (id) => (id && this._stats ? this._sum(id, ...this._range(period).slice(0, 2)) : null);
-    let pct = null, inside = "", sub = PERIODS[period], id = c.entity, title = label, extra = "", color = COLORS[kind];
+    let pct = null, inside = "", sub = tr(PERIODS[period]), id = c.entity, title = tr(label), extra = "", color = COLORS[kind];
     if (!id && !c.device && !Object.keys(EYEBOND).some((k) => c[k])) { el.innerHTML = this._empty(); return; }
     if (metric === "sources" && !id) {
-      const parts = [["Solar", c.solar_to_home, COLORS.solar], ["Battery", c.battery_to_home, COLORS.battery], ["Grid", c.grid_to_home, COLORS.grid]]
+      const parts = [[tr("Solar"), c.solar_to_home, COLORS.solar], [tr("Battery"), c.battery_to_home, COLORS.battery], [tr("Grid"), c.grid_to_home, COLORS.grid]]
         .filter((p) => p[1]).map(([name, x, col]) => ({ name, v: sum(x) || 0, color: col }));
       const all = parts.reduce((a, p) => a + p.v, 0);
       for (const p of parts) p.share = all > 0 ? p.v / all : 0;
-      extra = `<div class="keys">${parts.map((p) => `<span><i class="dot" style="background:${p.color}"></i>${p.name}</span><b>${this._f(p.share * 100, 0)}%</b><span>${this._kwh(p.v)} kWh</span>`).join("")}</div>`;
-      el.innerHTML = `<div class="gauge"><div class="title">${esc(c.title || label)}</div>${ring(parts, 10, `<span class="big">${this._stats ? this._kwh(all) : "–"}</span><span class="muted">kWh</span>`)}<div class="muted">${sub}</div>${extra}</div>`;
+      extra = `<div class="keys">${parts.map((p) => `<span><i class="dot" style="background:${p.color}"></i>${p.name}</span><b>${this._f(p.share * 100, 0)}%</b><span>${this._kwh(p.v)} ${tr("kWh")}</span>`).join("")}</div>`;
+      el.innerHTML = `<div class="gauge"><div class="title">${esc(tr(c.title || label))}</div>${ring(parts, 10, `<span class="big">${this._stats ? this._kwh(all) : "–"}</span><span class="muted">${tr("kWh")}</span>`)}<div class="muted">${sub}</div>${extra}</div>`;
       return;
     }
     if (id) {
@@ -1222,15 +1515,15 @@ class EnergyGaugeCard extends SmallCard {
       id = metric === "battery" ? c.battery_level : c.load_percent;
       pct = this._num(id)?.v ?? null;
       const w = metric === "battery" ? this._batteryWatts() : this._watts(c.load_power);
-      sub = w == null ? "" : metric === "load" ? this._power(w).join(" ") : Math.abs(w) < 10 ? "Idle" : `${w > 0 ? "Charging" : "Discharging"} ${this._power(Math.abs(w)).join(" ")}`;
+      sub = w == null ? "" : metric === "load" ? this._power(w).join(" ") : Math.abs(w) < 10 ? tr("Idle") : `${w > 0 ? tr("Charging") : tr("Discharging")} ${this._power(Math.abs(w)).join(" ")}`;
     } else {
       const [whole, away] = (metric === "independent" ? [c.load_energy, c.energy] : [c.solar_energy, c.export_energy]).map(sum);
       if (whole > 0 && away != null) pct = Math.max(0, 1 - away / whole) * 100;
     }
     const low = c.low ?? (metric === "battery" && !c.entity ? 20 : null), high = c.high ?? (metric === "load" && !c.entity ? 90 : null);
     const bad = pct != null && ((low != null && pct < low) || (high != null && pct > high));
-    inside = `<span class="big">${pct == null ? "–" : this._f(pct, 0)}<small> %</small></span>${bad ? `<span class="muted" style="color:var(--warn)">${low != null && pct < low ? "Low" : "High"}</span>` : ""}`;
-    el.innerHTML = `<div class="gauge" ${id ? `data-entity="${esc(id)}"` : ""}><div class="title">${esc(c.title || title)}</div>
+    inside = `<span class="big">${pct == null ? "–" : this._f(pct, 0)}<small> %</small></span>${bad ? `<span class="muted" style="color:var(--warn)">${low != null && pct < low ? tr("Low") : tr("High")}</span>` : ""}`;
+    el.innerHTML = `<div class="gauge" ${id ? `data-entity="${esc(id)}"` : ""}><div class="title">${esc(tr(c.title) || title)}</div>
       ${ring([{ share: Math.max(0, Math.min(1, (pct || 0) / 100)), color: bad ? "var(--warn)" : color }], 10, inside)}<div class="muted">${sub}</div></div>`;
   }
 }
@@ -1251,12 +1544,12 @@ class EnergyGroupCard extends SmallCard {
 
   static getConfigForm() {
     return form([
-      text("title"), select("view", { list: "List", tiles: "Tiles", tabs: "Tabs, one group at a time" }), DEVICE,
+      text("title"), select("view", { list: tr("List"), tiles: tr("Tiles"), tabs: tr("Tabs, one group at a time") }), DEVICE,
       select("presets", Object.fromEntries(Object.entries(PRESETS).map(([k, v]) => [k, v[0]])), true),
       { name: "groups", selector: { object: { multiple: true, label_field: "name", fields: {
-        name: { label: "Group name", required: true, selector: { text: {} } },
-        icon: { label: "Icon", selector: { icon: {} } },
-        entities: { label: "Sensors", selector: { entity: { multiple: true } } },
+        name: { label: tr("Group name"), required: true, selector: { text: {} } },
+        icon: { label: tr("Icon"), selector: { icon: {} } },
+        entities: { label: tr("Sensors"), selector: { entity: { multiple: true } } },
       } } } },
     ]);
   }
@@ -1272,8 +1565,8 @@ class EnergyGroupCard extends SmallCard {
   _groups(c = this._config) {
     const find = c.device && this._hass ? finder(this._hass, c.device) : () => undefined;
     return [
-      ...(c.presets || []).filter((k) => PRESETS[k]).map((k) => ({ name: PRESETS[k][0], kind: k, ids: PRESETS[k].slice(1).map(find).filter(Boolean) })),
-      ...(c.groups || []).filter(Boolean).map((g) => ({ name: g.name || "Group", kind: "home", icon: g.icon || "mdi:format-list-bulleted", ids: [g.entities || []].flat() })),
+      ...(c.presets || []).filter((k) => PRESETS[k]).map((k) => ({ name: tr(PRESETS[k][0]), kind: k, ids: PRESETS[k].slice(1).map(find).filter(Boolean) })),
+      ...(c.groups || []).filter(Boolean).map((g) => ({ name: g.name || tr("Group"), kind: "home", icon: g.icon || "mdi:format-list-bulleted", ids: [g.entities || []].flat() })),
     ];
   }
 
@@ -1282,8 +1575,8 @@ class EnergyGroupCard extends SmallCard {
 
   _render() {
     const c = this._config, el = this._el("root"), groups = this._groups().filter((g) => g.ids.length);
-    const head = c.title ? `<div class="title">${esc(c.title)}</div>` : "";
-    if (!groups.length) { el.innerHTML = head + `<div class="note">Choose an inverter and ready-made groups, or add your own groups in the card settings.</div>`; return; }
+    const head = c.title ? `<div class="title">${esc(tr(c.title))}</div>` : "";
+    if (!groups.length) { el.innerHTML = head + `<div class="note">${tr("Choose an inverter and ready-made groups, or add your own groups in the card settings.")}</div>`; return; }
     const tab = Math.min(this._tab || 0, groups.length - 1), tabs = c.view === "tabs";
     const body = (g) => c.view === "tiles"
       ? `<div class="cells">${g.ids.map((id) => `<div data-entity="${esc(id)}"><span class="muted">${esc(this._name(id))}</span><b>${this._state(id)}</b></div>`).join("")}</div>`
@@ -1304,6 +1597,6 @@ for (const [type, cls, name, description] of [
   if (customElements.get(type)) continue;
   customElements.define(type, cls);
   window.customCards = window.customCards || [];
-  window.customCards.push({ type, name, description, preview: true });
+  window.customCards.push({ type, preview: true, get name() { return tr(name); }, get description() { return tr(description); } });
 }
 console.info(`energy-meter-card ${VERSION}`);
