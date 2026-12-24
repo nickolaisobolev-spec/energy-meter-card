@@ -7,7 +7,7 @@
  * `device` to fill in all sensors, or choose sensors one by one. A sensor chosen
  * by hand always wins over the automatic one.
  */
-const VERSION = "0.2.0";
+const VERSION = "0.2.1";
 
 // Texts are written in English in the code. Other languages are looked up here by
 // the English text; a missing text stays English. To add a language, add a block.
