@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- Energy Counter Card: choose day, month, year or all time on the card, with arrows for earlier periods. The buttons can be hidden in the settings
+
 ## 0.2.1
 
 - Cards and settings follow the Home Assistant language: English and Russian

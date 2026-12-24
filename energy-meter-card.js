@@ -7,11 +7,20 @@
  * `device` to fill in all sensors, or choose sensors one by one. A sensor chosen
  * by hand always wins over the automatic one.
  */
-const VERSION = "0.2.1";
+const VERSION = "0.3.0";
 
 // Texts are written in English in the code. Other languages are looked up here by
 // the English text; a missing text stays English. To add a language, add a block.
 const TEXTS = { ru: {
+  "Day": "День",
+  "All": "Всё",
+  "Hide period buttons": "Скрыть кнопки периода",
+  "Period shown first": "Период при открытии",
+  "Earlier": "Раньше",
+  "Later": "Позже",
+  "Last year": "Прошлый год",
+  "Before that {x} kWh": "До этого {x} кВт·ч",
+  "Loading": "Загрузка",
   "Title": "Заголовок",
   "Inverter (EyeBond Local)": "Инвертор (EyeBond Local)",
   "Grid power is negative when importing": "Мощность сети отрицательная при потреблении",
@@ -776,9 +785,13 @@ class EnergyBase extends HTMLElement {
         this.shadowRoot.querySelector(`[data-tab="${this._tab}"]`)?.focus();
         return;
       }
-      this._moreInfo(e);
+      const btn = e.target.closest("button");
+      if (btn) this._press(btn);
+      else this._moreInfo(e);
     });
   }
+
+  _press() {}
 
   _moreInfo(e) {
     const entityId = e.target.closest("[data-entity]")?.dataset.entity;
@@ -1241,6 +1254,13 @@ ha-icon { --mdc-icon-size:20px; }
 .spark { display:flex; align-items:flex-end; gap:2px; height:40px; margin:12px 0 8px; border-bottom:1px solid var(--line); }
 .spark i { flex:1; min-width:0; border-radius:2px 2px 0 0; background:var(--c); opacity:.4; }
 .spark i.now { opacity:1; }
+.pick { display:flex; margin:12px -4px 0; }
+.pick button { flex:1 1 auto; font-size:12px; padding:4px; }
+.step { display:flex; align-items:center; min-height:32px; margin:4px -8px 0; }
+.step span { flex:1; text-align:center; font-size:13px; }
+.step button { display:grid; place-items:center; width:36px; height:32px; padding:0; }
+.step button:disabled { opacity:.3; cursor:default; }
+.counter .step + .big { margin-top:4px; }
 .gauge { display:flex; flex-direction:column; align-items:center; gap:8px; text-align:center; }
 .gauge .ring { width:100%; max-width:148px; aspect-ratio:1; }
 .gauge .title { font-size:14px; }
@@ -1272,7 +1292,7 @@ const DEVICE = { name: "device", selector: { device: { filter: [{ integration: "
 const section = (title, icon, schema) => ({ type: "expandable", name: title, title: tr(title), icon, flatten: true, schema });
 const NEW_LABELS = {
   metric: "What to show", entity: "Or choose any sensor", period: "Period", icon: "Icon", offset: "Add to the total (kWh)",
-  hide_chart: "Hide small chart", hide_motion: "Turn off moving dots", params: "Values under the diagram",
+  hide_chart: "Hide small chart", hide_period: "Hide period buttons", hide_motion: "Turn off moving dots", params: "Values under the diagram",
   min: "Value at 0%", max: "Value at 100%", low: "Warn below (%)", high: "Warn above (%)",
   presets: "Ready-made groups from the inverter", groups: "Your own groups", view: "Layout", price: "Price per kWh (number or entity id)",
 };
@@ -1328,12 +1348,14 @@ class SmallCard extends EnergyBase {
     }).join("");
   }
 
-  _range(period) {
-    const n = new Date(), [y, m, d] = [n.getFullYear(), n.getMonth(), n.getDate()];
+  // [step, start, start of the period before, bars, start of a bar, current bar, name of the period before]
+  _range(period, back = 0) {
+    const n = new Date();
+    const y = n.getFullYear() - (period === "year" ? back : 0), m = n.getMonth() - (period === "month" ? back : 0), d = n.getDate() - (period === "today" ? back : 0);
     return {
       today: ["hour", new Date(y, m, d), new Date(y, m, d - 1), 24, (i) => new Date(y, m, d, i), n.getHours(), tr("Yesterday")],
-      month: ["day", new Date(y, m, 1), new Date(y, m - 1, 1), new Date(y, m + 1, 0).getDate(), (i) => new Date(y, m, 1 + i), d - 1, tr("Last month")],
-      year: ["month", new Date(y, 0, 1), null, 12, (i) => new Date(y, i, 1), m, ""],
+      month: ["day", new Date(y, m, 1), new Date(y, m - 1, 1), new Date(y, m + 1, 0).getDate(), (i) => new Date(y, m, 1 + i), n.getDate() - 1, tr("Last month")],
+      year: ["month", new Date(y, 0, 1), new Date(y - 1, 0, 1), 12, (i) => new Date(y, i, 1), m, tr("Last year")],
       total: ["month", new Date(2015, 0, 1), null, 12, (i) => new Date(y, m - 11 + i, 1), 11, ""],
     }[period] || this._range("today");
   }
@@ -1418,13 +1440,13 @@ const COUNTERS = {
 };
 
 class EnergyCounterCard extends SmallCard {
-  constructor() { super(); this._allTime = true; }
+  constructor() { super(); this._allTime = true; this._back = 0; }
   static getStubConfig(hass) { return { device: findInverter(hass) || "", metric: "solar", period: "today" }; }
 
   static getConfigForm() {
     return form([
       DEVICE, select("metric", Object.fromEntries(Object.entries(COUNTERS).map(([k, v]) => [k, v[1]]))),
-      sensor("entity", "energy"), select("period", PERIODS), text("title"),
+      sensor("entity", "energy"), select("period", PERIODS), flag("hide_period"), text("title"),
       { name: "icon", selector: { icon: {} } },
       section(tr("Cost and total"), "mdi:cash", [text("price"), text("currency"), { name: "offset", selector: { number: { step: 0.1, mode: "box", unit_of_measurement: tr("kWh") } } }]),
       flag("hide_chart"),
@@ -1433,15 +1455,65 @@ class EnergyCounterCard extends SmallCard {
 
   get _id() { return this._config.entity || this._config[(COUNTERS[this._config.metric] || COUNTERS.home)[0]]; }
   _statIds() { return [this._id]; }
-  getCardSize() { return 3; }
+  getCardSize() { return 4; }
+
+  setConfig(config) {
+    // A new default period in the settings wins over the one picked on the card.
+    if (this._raw?.period !== config?.period) this._period = null;
+    this._back = 0;
+    super.setConfig(config);
+  }
+
+  _press(btn) {
+    const { period, move } = btn.dataset;
+    if (period) { this._period = period; this._back = 0; }
+    if (move) this._back = Math.max(0, this._back + Number(move));
+    this._render();
+    const again = this.shadowRoot.querySelector(period ? `[data-period="${period}"]` : `[data-move="${move}"]`);
+    (again?.disabled ? this.shadowRoot.querySelector(".step button:not(:disabled)") : again)?.focus();
+    this._loadPast();
+  }
+
+  // Hours and days of earlier periods are loaded only when someone opens them.
+  async _loadPast() {
+    const id = this._id, period = this._shown, back = this._back;
+    const [step, from, before] = this._range(period, back);
+    if (!back || step === "month") return;
+    const key = `${id}|${period}|${+from}`;
+    if (this._past?.key === key) return;
+    const [, end] = this._range(period, back - 1);
+    let rows = [], error = null;
+    try {
+      const res = await this._hass.callWS({
+        type: "recorder/statistics_during_period", start_time: before.toISOString(), end_time: end.toISOString(),
+        statistic_ids: [id], period: step, types: ["change"], units: { energy: "kWh" },
+      });
+      rows = (res[id] || []).filter((x) => x.change != null).map((x) => ({ t: +new Date(x.start), v: x.change }));
+    } catch (e) {
+      error = e?.message || String(e);
+    }
+    // Skip the answer if another period was opened while this one was loading.
+    if (id !== this._id || period !== this._shown || back !== this._back) return;
+    this._past = { key, rows, error };
+    this._render();
+  }
+
+  get _shown() {
+    const p = this._period || this._config.period;
+    return PERIODS[p] ? p : "today";
+  }
   getGridOptions() { return { columns: 6, min_columns: 4 }; }
 
   _render() {
     const c = this._config, el = this._el("root"), id = this._id;
     if (!id) { el.innerHTML = this._empty(); return; }
-    const [, label, kind] = COUNTERS[c.metric] || COUNTERS.home, period = PERIODS[c.period] ? c.period : "today";
-    const [step, from, before, count, at, now, beforeName] = this._range(period);
-    let kwh = this._stats ? this._sum(id, step, from) : null;
+    const [, label, kind] = COUNTERS[c.metric] || COUNTERS.home, period = this._shown, back = this._back;
+    const [step, from, before, count, at, now, beforeName] = this._range(period, back);
+    const end = back ? this._range(period, back - 1)[1] : Infinity;
+    const past = back && step !== "month" ? (this._past?.key === `${id}|${period}|${+from}` ? this._past : null) : undefined;
+    const ready = this._stats && past !== null && !past?.error;
+    const sum = (x, y) => past ? past.rows.reduce((t, r) => (r.t >= +x && r.t < +y ? t + r.v : t), 0) : this._sum(id, step, x, y);
+    let kwh = ready ? sum(from, end) : null;
     const s = this._hass.states[id], live = this._num(id);
     if (period === "total") {
       // A lifetime counter already knows its total; a daily one is added up from history.
@@ -1451,16 +1523,25 @@ class EnergyCounterCard extends SmallCard {
     }
     const price = this._price(c), color = COLORS[c.entity ? "home" : kind];
     let bars = "";
-    if (!c.hide_chart && this._stats) {
-      const v = Array.from({ length: count }, (_, i) => this._sum(id, step, at(i), at(i + 1))), top = Math.max(...v);
+    if (!c.hide_chart && ready) {
+      const v = Array.from({ length: count }, (_, i) => sum(at(i), at(i + 1))), top = Math.max(...v);
       if (top > 0) bars = `<div class="spark" style="--c:${color}" role="img" aria-label="${tr("Chart")}">${v.map((x, i) =>
-        `<i class="${i === now ? "now" : ""}" title="${esc(this._date(at(i), step === "hour" ? { hour: "2-digit", minute: "2-digit" } : step === "day" ? { day: "numeric", month: "short" } : { month: "long", year: "numeric" }))}: ${this._kwh(x)} ${tr("kWh")}" style="height:${x > 0 ? Math.max(4, (x / top) * 100) : 0}%"></i>`).join("")}</div>`;
+        `<i class="${back || i === now ? "now" : ""}" title="${esc(this._date(at(i), step === "hour" ? { hour: "2-digit", minute: "2-digit" } : step === "day" ? { day: "numeric", month: "short" } : { month: "long", year: "numeric" }))}: ${this._kwh(x)} ${tr("kWh")}" style="height:${x > 0 ? Math.max(4, (x / top) * 100) : 0}%"></i>`).join("")}</div>`;
     }
-    const foot = before && this._stats ? `${beforeName} ${this._kwh(this._sum(id, step, before, from))} ${tr("kWh")}` : "";
+    const prev = before && ready ? sum(before, from) : 0;
+    const foot = !ready && !this._error && !past?.error ? tr("Loading")
+      : !before || !ready || (period === "year" && !(prev > 0)) ? ""
+      : back ? tr("Before that {x} kWh", { x: this._kwh(prev) }) : `${beforeName} ${this._kwh(prev)} ${tr("kWh")}`;
+    const name = !back ? tr(PERIODS[period]) : this._date(from, period === "today" ? { day: "numeric", month: "short", year: "numeric" } : period === "month" ? { month: "long", year: "numeric" } : { year: "numeric" });
+    const first = this._stats?.[id]?.month[0]?.t, error = past?.error || (!this._stats && this._error);
+    const move = (n, icon, text, off) => `<button data-move="${n}" aria-label="${tr(text)}" title="${tr(text)}" ${off ? "disabled" : ""}><ha-icon icon="${icon}"></ha-icon></button>`;
+    const pick = c.hide_period ? "" : `<div class="pick">${[["today", "Day"], ["month", "Month"], ["year", "Year"], ["total", "All"]].map(([k, n]) =>
+      `<button data-period="${k}" aria-pressed="${k === period}">${tr(n)}</button>`).join("")}</div>
+      <div class="step">${period === "total" ? `<span>${name}</span>` : `${move(1, "mdi:chevron-left", "Earlier", !first || +from <= first)}<span>${esc(name)}</span>${move(-1, "mdi:chevron-right", "Later", !back)}`}</div>`;
     el.innerHTML = `<div class="counter" data-entity="${esc(id)}"><div class="top">${this._tile2(c.entity ? "home" : kind, c.icon || (c.entity ? "mdi:counter" : ""))}
-        <div style="min-width:0"><div class="title">${esc(c.title || (c.entity ? this._name(id) : tr(label)))}</div><div class="muted">${tr(PERIODS[period])}</div></div></div>
+        <div style="min-width:0"><div class="title">${esc(c.title || (c.entity ? this._name(id) : tr(label)))}</div>${pick ? "" : `<div class="muted">${name}</div>`}</div></div>${pick}
       <div class="big">${kwh == null ? "–" : this._kwh(kwh)} <small>${tr("kWh")}</small></div>${price != null && kwh != null ? `<div>${this._money(kwh * price)}</div>` : ""}
-      ${bars}<div class="muted">${foot}</div>${this._stats ? this._noHistory([id]) : this._error ? `<div class="note">${tr("Could not load history: {x}", { x: esc(this._error) })}</div>` : ""}</div>`;
+      ${bars}<div class="muted">${foot}</div>${error ? `<div class="note">${tr("Could not load history: {x}", { x: esc(error) })}</div>` : this._stats ? this._noHistory([id]) : ""}</div>`;
   }
 }
 

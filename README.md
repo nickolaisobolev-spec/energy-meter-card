@@ -6,6 +6,8 @@ Calm, clear energy cards for Home Assistant. Pick your inverter and the cards fi
 
 ![The same cards in dark mode](preview-dark.png)
 
+![Choosing the period on the counter card](preview-counter.png)
+
 ## Languages
 
 The cards and their settings follow your Home Assistant language: English and Russian. Other languages show English.
@@ -17,7 +19,7 @@ The cards and their settings follow your Home Assistant language: English and Ru
 | Card | What it shows |
 |---|---|
 | **Energy Flow Card** (`energy-flow-card`) | Live power between solar, battery, grid and home, with any values you choose below |
-| **Energy Counter Card** (`energy-counter-card`) | One kWh counter for today, this month, this year or all time, with cost and a small chart |
+| **Energy Counter Card** (`energy-counter-card`) | One kWh counter with cost and a small chart. Choose day, month, year or all time on the card, and step back to earlier periods |
 | **Energy Percent Card** (`energy-gauge-card`) | A ring for battery level, inverter load, share without the grid, solar used at home, energy sources or any sensor |
 | **Energy Group Card** (`energy-group-card`) | Parameters in groups: ready-made or your own, as a list, tiles or tabs |
 | **Energy Meter Card** (`energy-meter-card`) | Everything in one card, with tariffs, three phases and history |
