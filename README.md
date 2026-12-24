@@ -1,8 +1,20 @@
 # Energy Meter Card
 
-A Home Assistant dashboard card for grid, solar, battery and inverter: live power, cost, tariffs and history.
+Calm, clear energy cards for Home Assistant. Pick your inverter and the cards find its sensors.
 
-![Energy Meter Card with example data](preview.png)
+![All cards with example data](preview.png)
+
+![The same cards in dark mode](preview-dark.png)
+
+## Cards
+
+| Card | What it shows |
+|---|---|
+| **Energy Flow Card** (`energy-flow-card`) | Live power between solar, battery, grid and home, with any values you choose below |
+| **Energy Counter Card** (`energy-counter-card`) | One kWh counter for today, this month, this year or all time, with cost and a small chart |
+| **Energy Percent Card** (`energy-gauge-card`) | A ring for battery level, inverter load, share without the grid, solar used at home, energy sources or any sensor |
+| **Energy Group Card** (`energy-group-card`) | Parameters in groups: ready-made or your own, as a list, tiles or tabs |
+| **Energy Meter Card** (`energy-meter-card`) | Everything in one card, with tariffs, three phases and history |
 
 ## Install with HACS
 
@@ -18,7 +30,7 @@ A Home Assistant dashboard card for grid, solar, battery and inverter: live powe
 
 ## Set up
 
-Edit a dashboard, add **Energy Meter Card** and use the form. No YAML is needed.
+Edit a dashboard, search for **Energy**, add a card and use the form. No YAML is needed.
 
 - With the [EyeBond Local](https://github.com/groove-max/ha-eybond-local) integration, pick your inverter and the card finds its sensors.
 - With other devices, choose the sensors one by one.
@@ -29,5 +41,11 @@ Edit a dashboard, add **Energy Meter Card** and use the form. No YAML is needed.
 - Energy sensors need `state_class: total_increasing` or `total`.
 - Costs for all periods use the current price.
 - Battery power is positive when charging, grid power is positive when importing. Switches in the form reverse either one.
+
+- Sensors are found by the internal ID that EyeBond Local gives them, so renaming a sensor does not break the cards.
+
+## Credits
+
+The way sensors are matched by their internal ID follows [EyeBond Local Card](https://github.com/groove-max/ha-eybond-local-card) by groove-max (MIT). The code and design here are written separately.
 
 This project is not affiliated with EyeBond, Sandisolar or Home Assistant.

@@ -1,12 +1,13 @@
 /*
- * energy-meter-card - custom electricity meter card for Home Assistant
+ * energy-meter-card - energy cards for Home Assistant: overview, power flow,
+ * counters, percentage rings and parameter groups in one file
  *
  * Install with HACS (custom repository, type Dashboard), or see README.md.
  * Everything is set in the visual editor. Pick an EyeBond Local inverter as
  * `device` to fill in all sensors, or choose sensors one by one. A sensor chosen
  * by hand always wins over the automatic one.
  */
-const VERSION = "1.2.0";
+const VERSION = "0.2.0";
 
 const TARIFFS = [
   { energy: "energy", price: "price", name: "name_1", fallback: "T1" },
@@ -16,34 +17,78 @@ const TARIFFS = [
 const PHASES = ["a", "b", "c"];
 const HOUR = 3600e3;
 
-// Card option -> ending of the entity id created by the EyeBond Local integration.
+// Card option -> names of the sensor in the EyeBond Local integration. The first
+// ones are its internal keys (unique id), the others are entity id endings.
+const daily = (n) => [`estimated_${n}_energy_daily`, `estimated_${n}_energy_today`];
 const EYEBOND = {
-  energy: ["estimated_grid_import_energy_today"],
-  export_energy: ["estimated_grid_export_energy_today"],
+  energy: daily("grid_import"),
+  export_energy: daily("grid_export"),
   power: ["grid_power"],
   voltage: ["grid_voltage"],
   frequency: ["grid_frequency"],
-  load_power: ["load_power"],
-  load_energy: ["estimated_load_energy_today"],
+  load_power: ["output_power", "load_power"],
+  load_energy: daily("load"),
   load_percent: ["load_percent"],
   rated_power: ["rated_power"],
   solar_power: ["pv_power"],
-  solar_energy: ["estimated_pv_energy_today"],
+  solar_energy: daily("pv"),
   pv1_power: ["pv1_power"],
   pv2_power: ["pv2_power"],
   battery_level: ["battery_percent"],
   battery_power: ["battery_power", "battery_average_power"],
   battery_voltage: ["battery_voltage"],
   battery_current: ["battery_current", "battery_average_current"],
-  battery_charge_energy: ["estimated_battery_charge_energy_today"],
-  battery_discharge_energy: ["estimated_battery_discharge_energy_today"],
+  battery_charge_energy: daily("battery_charge"),
+  battery_discharge_energy: daily("battery_discharge"),
+  solar_to_home: daily("pv_to_home"),
+  battery_to_home: daily("battery_to_home"),
+  grid_to_home: daily("grid_to_home"),
   inverter_mode: ["operating_mode"],
   inverter_temperature: ["inverter_temperature"],
   dcdc_temperature: ["dcdc_temperature"],
   output_voltage: ["output_voltage"],
-  fault_count: ["active_fault_count"],
-  warning_count: ["active_warning_count"],
+  fault_count: ["fault_count", "active_fault_count"],
+  warning_count: ["warning_count", "active_warning_count"],
 };
+
+// The entity registry holds each sensor's unique id ("<entry id>_<key>"), which
+// does not change when the sensor is renamed. It is read once and shared.
+const registry = { entities: null, byDevice: null, loading: null };
+
+function loadRegistry(hass) {
+  if (registry.entities === hass.entities) return registry.loading || Promise.resolve();
+  registry.entities = hass.entities;
+  registry.loading = hass.callWS({ type: "config/entity_registry/list" }).then((list) => {
+    registry.byDevice = {};
+    for (const e of list) {
+      if (e.platform !== "eybond_local" || e.disabled_by || !e.device_id) continue;
+      const key = e.unique_id.startsWith(`${e.config_entry_id}_`) ? e.unique_id.slice(e.config_entry_id.length + 1) : e.unique_id;
+      (registry.byDevice[e.device_id] ||= {})[key] = e.entity_id;
+    }
+  }).catch(() => {});
+  return registry.loading;
+}
+
+// Returns a function that finds the inverter's sensor for a list of names.
+function finder(hass, device) {
+  const known = registry.byDevice?.[device] || {};
+  const own = Object.values(hass?.entities || {})
+    .filter((e) => e.platform === "eybond_local" && e.device_id === device && hass.states[e.entity_id])
+    .map((e) => e.entity_id).sort((x, y) => x.length - y.length);
+  return (names) => {
+    for (const n of names) if (known[n] && hass.states[known[n]]) return known[n];
+    for (const n of names) {
+      const re = new RegExp(`[._]${n}(_\\d+)?$`), id = own.find((x) => re.test(x));
+      if (id) return id;
+    }
+    return undefined;
+  };
+}
+
+function findInverter(hass) {
+  return Object.values(hass?.entities || {}).find((e) => e.platform === "eybond_local" && /[._](pv_power|battery_percent|operating_mode)(_\d+)?$/.test(e.entity_id))?.device_id;
+}
+
 const ENTITY_KEYS = Object.keys(EYEBOND);
 const REFRESH = 5 * 60e3;
 
@@ -130,11 +175,11 @@ const sensor = (name, device_class) => ({
 const any = (name) => ({ name, selector: { entity: { filter: { domain: "sensor" } } } });
 const text = (name) => ({ name, selector: { text: {} } });
 
-const CSS = `
-:host { --s1:#257de0; --s2:#f47230; --s3:#00b894; --sun:#f2a600; --sent:#ee7fac; --warn:var(--error-color,#db4437);
+const BASE_CSS = `
+:host { --s1:#5579b8; --s2:#c68a12; --s3:#2f9e78; --sun:var(--s2); --sent:var(--s1); --bat:var(--s3); --grid:var(--s1); --warn:var(--error-color,#db4437);
   --ink:var(--primary-text-color,#191919); --ink2:var(--secondary-text-color,#666);
   --line:var(--divider-color,#e0e0e0); --surface:var(--ha-card-background,var(--card-background-color,#fff)); }
-:host([dark]) { --s1:#338ced; --s2:#e76624; --s3:#00a888; --sun:#d28e05; --sent:#e24d8b; }
+:host([dark]) { --s1:#6489c9; --s2:#c48c2c; --s3:#35a183; }
 ha-card { display:block; padding:16px; color:var(--ink); container-type:inline-size; }
 .head { display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
 .title { font-size:16px; font-weight:500; }
@@ -184,16 +229,295 @@ button:focus-visible,.col:focus-visible { outline:2px solid var(--s1); outline-o
 .note { margin-top:16px; font-size:13px; color:var(--ink2); }
 `;
 
-class EnergyMeterCard extends HTMLElement {
+class EnergyBase extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
     this._run = 0;
   }
 
+  setConfig(config) {
+    if (!config) throw new Error("Invalid configuration");
+    for (const [k, v] of Object.entries(config))
+      if (/^(energy|power|voltage|current|frequency|solar_energy|solar_power|export_energy|load_|rated_|pv[12]_|battery_(?!capacity|invert)|inverter_|dcdc_|output_|fault_|warning_)/.test(k) && v && typeof v !== "string")
+        throw new Error(`"${k}" must be an entity id`);
+    const first = RANGES[config.default_range] ? config.default_range : "hour";
+    if (!this._ui || this._raw?.default_range !== config.default_range)
+      this._ui = { use: { range: first }, solar: { range: first } };
+    this._raw = config;
+    this._apply(this._resolve());
+  }
+
+  // Finds the sensors of an EyeBond Local inverter by the end of their entity id.
+  _resolve() {
+    const raw = this._raw, hass = this._hass, found = {};
+    if (raw.device && hass?.entities) {
+      const find = finder(hass, raw.device);
+      for (const [key, names] of Object.entries(EYEBOND)) {
+        const id = find(names);
+        if (id) found[key] = id;
+      }
+    }
+    const set = Object.fromEntries(Object.entries(raw).filter(([, v]) => v !== "" && v != null));
+    const c = { ...found, ...set };
+    if (c.hide_solar) for (const k of ["solar_energy", "solar_power", "pv1_power", "pv2_power"]) delete c[k];
+    if (c.hide_battery) for (const k of ENTITY_KEYS) if (k.startsWith("battery_")) delete c[k];
+    return c;
+  }
+
+  _apply(config) {
+    this._config = config;
+    this._tariffs = TARIFFS.map((t, i) => ({
+      id: config[t.energy], price: config[t.price], name: config[t.name] || t.fallback, color: `var(--s${i + 1})`,
+    })).filter((t) => t.id);
+    this._watch = this._watched(config);
+    this._stats = this._error = null;
+    this._build();
+    if (this._hass) {
+      this._renderAll();
+      this._load();
+    }
+  }
+
+  set hass(hass) {
+    const old = this._hass;
+    this._hass = hass;
+    this.toggleAttribute("dark", !!hass.themes?.darkMode);
+    if (!this._raw) return;
+    // Sensors can appear after the card loads, so look again when the list changes.
+    if (this._raw.device && (!old || old.entities !== hass.entities || this._missing)) {
+      loadRegistry(hass).then(() => this._refind());
+      const next = this._resolve();
+      this._missing = !next.solar_power && !next.load_power;
+      if (JSON.stringify(next) !== JSON.stringify(this._config)) { this._apply(next); return; }
+    }
+    if (!old) {
+      this._renderAll();
+      this._load();
+    } else if (this._watch.some((id) => old.states[id] !== hass.states[id])) {
+      this._renderStates();
+    }
+  }
+
+  _refind() {
+    const next = this._resolve();
+    if (JSON.stringify(next) !== JSON.stringify(this._config)) this._apply(next);
+  }
+
+  connectedCallback() {
+    clearInterval(this._timer);
+    this._timer = setInterval(() => this._load(), REFRESH);
+    if (this._hass && this._config && this._stats) this._load();
+  }
+
+  disconnectedCallback() {
+    clearInterval(this._timer);
+  }
+
+  _watched(config) {
+    return [...new Set(Object.values(config).filter((v) => typeof v === "string" && v.includes(".")))];
+  }
+
+  // ---------- data ----------
+
+  async _load() {
+    const ids = [...new Set(this._statIds().filter(Boolean))];
+    if (!this._hass || !ids?.length) return;
+    const run = ++this._run;
+    const now = new Date();
+    const [y, m, d] = [now.getFullYear(), now.getMonth(), now.getDate()];
+    const get = (period, start) =>
+      this._hass.callWS({
+        type: "recorder/statistics_during_period",
+        start_time: start.toISOString(),
+        statistic_ids: ids, period, types: ["change"], units: { energy: "kWh" },
+      });
+    const dayStart = new Date(Math.min(new Date(y, m - 1, 1), new Date(y, m, d - 29)));
+    try {
+      const [hour, day, month, five] = await Promise.all([
+        get("hour", new Date(y, m, d - 1)),
+        get("day", dayStart),
+        get("month", this._allTime ? new Date(2015, 0, 1) : new Date(y, m - 11, 1)),
+        get("5minute", new Date(now - 3 * HOUR)),
+      ]);
+      if (run !== this._run) return;
+      const clean = (rows) => (rows || []).filter((r) => r.change != null)
+        .map((r) => ({ t: +new Date(r.start), v: r.change }));
+      this._stats = {};
+      for (const id of ids) {
+        const h = clean(hour[id]);
+        // Hourly statistics lag by up to an hour; 5-minute rows fill the gap.
+        const tailFrom = h.length ? h[h.length - 1].t + HOUR : 0;
+        const tail = clean(five[id]).filter((r) => r.t >= tailFrom);
+        this._stats[id] = {
+          hour: h.concat(tail), day: clean(day[id]).concat(tail), month: clean(month[id]).concat(tail),
+        };
+      }
+      this._error = null;
+    } catch (e) {
+      if (run !== this._run) return;
+      this._error = e?.message || String(e);
+    }
+    this._renderHistory();
+  }
+
+  _sum(id, period, from, to = Infinity) {
+    return (this._stats?.[id]?.[period] || []).reduce((s, r) => (r.t >= +from && r.t < +to ? s + r.v : s), 0);
+  }
+
+  _price({ price }) {
+    if (price == null || price === "") return null;
+    let n = Number(String(price).replace(",", "."));
+    if (Number.isNaN(n)) n = parseFloat(this._hass.states[price]?.state);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  _total(period, from, to) {
+    let kwh = 0, cost = 0, priced = true;
+    for (const t of this._tariffs) {
+      const v = this._sum(t.id, period, from, to), p = this._price(t);
+      kwh += v;
+      if (p == null) priced = false; else cost += v * p;
+    }
+    return { kwh, cost: priced ? cost : null };
+  }
+
+  // Solar balance for a period. Without an export meter only production is known.
+  _solar(period, from, to) {
+    const c = this._config;
+    const made = this._sum(c.solar_energy, period, from, to);
+    if (!c.export_energy) return { made, sent: 0 };
+    const sent = Math.min(made, this._sum(c.export_energy, period, from, to));
+    const used = made - sent, grid = this._total(period, from, to);
+    const price = this._price({ price: c.export_price });
+    return {
+      made, sent, used,
+      share: !this._config.load_energy && this._tariffs.length && used + grid.kwh > 0 ? (used / (used + grid.kwh)) * 100 : null,
+      income: price == null ? null : sent * price,
+      // With several tariffs the hour of use decides the price, so savings are not guessed.
+      saved: this._tariffs.length === 1 && this._price(this._tariffs[0]) != null ? used * this._price(this._tariffs[0]) : null,
+    };
+  }
+
+  _num(id) {
+    const s = id && this._hass.states[id];
+    const v = s ? parseFloat(s.state) : NaN;
+    return Number.isFinite(v) ? { v, unit: s.attributes.unit_of_measurement || "" } : null;
+  }
+
+  _watts(id) {
+    const n = this._num(id);
+    return n && n.v * ({ mW: 0.001, kW: 1e3, MW: 1e6 }[n.unit] || 1);
+  }
+
+  // ---------- formatting ----------
+
+  get _lang() { return this._hass.locale?.language || this._hass.language || "en"; }
+
+  _f(v, digits = 1) {
+    return new Intl.NumberFormat(this._lang, { maximumFractionDigits: digits }).format(v);
+  }
+
+  _kwh(v) { return this._f(v, Math.abs(v) < 10 ? 2 : Math.abs(v) < 100 ? 1 : 0); }
+
+  _money(v) {
+    const cur = this._config.currency || this._hass.config?.currency || "EUR";
+    try {
+      return new Intl.NumberFormat(this._lang, { style: "currency", currency: cur, currencyDisplay: "narrowSymbol" }).format(v);
+    } catch (_) {
+      return `${this._f(v, 2)} ${cur}`;
+    }
+  }
+
+  _power(w) {
+    return Math.abs(w) >= 1000 ? [this._f(w / 1000, 2), "kW"] : [this._f(w, 0), "W"];
+  }
+
+  _date(t, opts) { return new Intl.DateTimeFormat(this._lang, opts).format(t); }
+
+  _cell(id, digits) {
+    const n = this._num(id);
+    return n ? `${this._f(n.v, digits)} ${esc(n.unit)}` : "–";
+  }
+
+  // Watts into the battery: positive when charging.
+  _batteryWatts() {
+    const w = this._watts(this._config.battery_power);
+    return w == null ? null : this._config.battery_invert ? -w : w;
+  }
+
+  _values(list) {
+    return `<div class="values">${list.map(([k, n, d]) =>
+      `<div data-entity="${esc(this._config[k])}"><span class="muted">${n}</span><b>${this._cell(this._config[k], d)}</b></div>`).join("")}</div>`;
+  }
+
+  _bar(watts, limit, cls, overText) {
+    const max = Number(limit) * 1000;
+    if (!(max > 0) || watts == null) return "";
+    const pct = (watts / max) * 100;
+    return `<div class="load ${cls}${overText && pct > 100 ? " over" : ""}"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div>
+      <div class="muted">${overText && pct > 100 ? overText : ""}${this._f(pct, 0)}% of ${this._f(max / 1000)} kW</div>`;
+  }
+
+  _noHistory(ids) {
+    const empty = ids.filter((id) => !this._stats[id]?.month.length);
+    return empty.length
+      ? `<div class="note">No history for ${empty.map(esc).join(", ")}. The sensor needs state_class total_increasing (or total) and unit kWh.</div>` : "";
+  }
+
+  // Cards override these: which sensors need history, and what to draw when.
+  _statIds() { return []; }
+  _renderAll() { this._render(); }
+  _renderStates() { this._render(); }
+  _renderHistory() { this._render(); }
+  _render() {}
+
+  _build() {
+    this.shadowRoot.innerHTML = `<style>${BASE_CSS}${CARD_CSS}</style><ha-card><div id="root"></div></ha-card>`;
+    this._el = (id) => this.shadowRoot.getElementById(id);
+    this.shadowRoot.querySelector("ha-card").addEventListener("click", (e) => {
+      const tab = e.target.closest("[data-tab]");
+      if (tab) {
+        this._tab = Number(tab.dataset.tab);
+        this._render();
+        this.shadowRoot.querySelector(`[data-tab="${this._tab}"]`)?.focus();
+        return;
+      }
+      this._moreInfo(e);
+    });
+  }
+
+  _moreInfo(e) {
+    const entityId = e.target.closest("[data-entity]")?.dataset.entity;
+    if (entityId)
+      this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true }));
+  }
+}
+
+class EnergyMeterCard extends EnergyBase {
+  _statIds() {
+    const c = this._config;
+    return [...this._tariffs.map((t) => t.id), c.solar_energy, c.export_energy, c.load_energy, c.battery_charge_energy, c.battery_discharge_energy];
+  }
+
+  _renderStates() {
+    this._renderLive();
+    this._renderTotals();
+    this._renderSolar();
+    this._renderBattery();
+    this._renderInverter();
+  }
+
+  _renderHistory() {
+    this._renderTotals();
+    this._renderSolar();
+    this._renderBattery();
+    this._renderCharts();
+  }
+
   static getStubConfig(hass) {
-    const inverter = Object.values(hass?.entities || {}).find((e) => e.platform === "eybond_local" && /[._]pv_power(_\d+)?$/.test(e.entity_id));
-    if (inverter?.device_id) return { title: "Home energy", device: inverter.device_id };
+    const inverter = findInverter(hass);
+    if (inverter) return { title: "Home energy", device: inverter };
     const solar = /solar|(^|[._])pv([._]|$)|inverter/i, sent = /export|return|feed.?in|sent/i;
     const find = (dc, ok) =>
       Object.keys(hass?.states || {}).find((id) => {
@@ -268,207 +592,14 @@ class EnergyMeterCard extends HTMLElement {
     };
   }
 
-  setConfig(config) {
-    if (!config) throw new Error("Invalid configuration");
-    for (const [k, v] of Object.entries(config))
-      if (/^(energy|power|voltage|current|frequency|solar_energy|solar_power|export_energy|load_|rated_|pv[12]_|battery_(?!capacity|invert)|inverter_|dcdc_|output_|fault_|warning_)/.test(k) && v && typeof v !== "string")
-        throw new Error(`"${k}" must be an entity id`);
-    const first = RANGES[config.default_range] ? config.default_range : "hour";
-    if (!this._ui || this._raw?.default_range !== config.default_range)
-      this._ui = { use: { range: first }, solar: { range: first } };
-    this._raw = config;
-    this._apply(this._resolve());
-  }
-
-  // Finds the sensors of an EyeBond Local inverter by the end of their entity id.
-  _resolve() {
-    const raw = this._raw, hass = this._hass, found = {};
-    if (raw.device && hass?.entities) {
-      const all = Object.values(hass.entities).filter((e) => e.platform === "eybond_local" && hass.states[e.entity_id]);
-      const own = all.filter((e) => e.device_id === raw.device).map((e) => e.entity_id).sort((x, y) => x.length - y.length);
-      for (const [key, ends] of Object.entries(EYEBOND))
-        for (const end of ends) {
-          const re = new RegExp(`[._]${end}(_\\d+)?$`);
-          const id = own.find((x) => re.test(x));
-          if (id) { found[key] = id; break; }
-        }
-    }
-    const set = Object.fromEntries(Object.entries(raw).filter(([, v]) => v !== "" && v != null));
-    const c = { ...found, ...set };
-    if (c.hide_solar) for (const k of ["solar_energy", "solar_power", "pv1_power", "pv2_power"]) delete c[k];
-    if (c.hide_battery) for (const k of ENTITY_KEYS) if (k.startsWith("battery_")) delete c[k];
-    return c;
-  }
-
-  _apply(config) {
-    this._config = config;
-    this._tariffs = TARIFFS.map((t, i) => ({
-      id: config[t.energy], price: config[t.price], name: config[t.name] || t.fallback, color: `var(--s${i + 1})`,
-    })).filter((t) => t.id);
-    this._watch = [...new Set(Object.values(config).filter((v) => typeof v === "string" && v.includes(".")))];
-    this._stats = this._error = null;
-    this._build();
-    if (this._hass) {
-      this._renderAll();
-      this._load();
-    }
-  }
-
-  set hass(hass) {
-    const old = this._hass;
-    this._hass = hass;
-    this.toggleAttribute("dark", !!hass.themes?.darkMode);
-    if (!this._raw) return;
-    // Sensors can appear after the card loads, so look again when the list changes.
-    if (this._raw.device && (!old || old.entities !== hass.entities || this._missing)) {
-      const next = this._resolve();
-      this._missing = !next.solar_power && !next.load_power;
-      if (JSON.stringify(next) !== JSON.stringify(this._config)) { this._apply(next); return; }
-    }
-    if (!old) {
-      this._renderAll();
-      this._load();
-    } else if (this._watch.some((id) => old.states[id] !== hass.states[id])) {
-      this._renderLive();
-      this._renderTotals();
-      this._renderSolar();
-      this._renderBattery();
-      this._renderInverter();
-    }
-  }
-
-  connectedCallback() {
-    clearInterval(this._timer);
-    this._timer = setInterval(() => this._load(), REFRESH);
-    if (this._hass && this._config && this._stats) this._load();
-  }
-
-  disconnectedCallback() {
-    clearInterval(this._timer);
-  }
-
   getCardSize() { return this._config?.solar_energy || this._raw?.device ? 20 : 9; }
+
   getGridOptions() { return { columns: 12, min_columns: 6 }; }
-
-  // ---------- data ----------
-
-  async _load() {
-    const ids = [...new Set([...(this._tariffs || []).map((t) => t.id), ...["solar_energy", "export_energy", "load_energy", "battery_charge_energy", "battery_discharge_energy"].map((k) => this._config?.[k])].filter(Boolean))];
-    if (!this._hass || !ids?.length) return;
-    const run = ++this._run;
-    const now = new Date();
-    const [y, m, d] = [now.getFullYear(), now.getMonth(), now.getDate()];
-    const get = (period, start) =>
-      this._hass.callWS({
-        type: "recorder/statistics_during_period",
-        start_time: start.toISOString(),
-        statistic_ids: ids, period, types: ["change"], units: { energy: "kWh" },
-      });
-    const dayStart = new Date(Math.min(new Date(y, m - 1, 1), new Date(y, m, d - 29)));
-    try {
-      const [hour, day, month, five] = await Promise.all([
-        get("hour", new Date(y, m, d - 1)),
-        get("day", dayStart),
-        get("month", new Date(y, m - 11, 1)),
-        get("5minute", new Date(now - 3 * HOUR)),
-      ]);
-      if (run !== this._run) return;
-      const clean = (rows) => (rows || []).filter((r) => r.change != null)
-        .map((r) => ({ t: +new Date(r.start), v: r.change }));
-      this._stats = {};
-      for (const id of ids) {
-        const h = clean(hour[id]);
-        // Hourly statistics lag by up to an hour; 5-minute rows fill the gap.
-        const tailFrom = h.length ? h[h.length - 1].t + HOUR : 0;
-        const tail = clean(five[id]).filter((r) => r.t >= tailFrom);
-        this._stats[id] = {
-          hour: h.concat(tail), day: clean(day[id]).concat(tail), month: clean(month[id]).concat(tail),
-        };
-      }
-      this._error = null;
-    } catch (e) {
-      if (run !== this._run) return;
-      this._error = e?.message || String(e);
-    }
-    this._renderTotals();
-    this._renderSolar();
-    this._renderBattery();
-    this._renderCharts();
-  }
-
-  _sum(id, period, from, to = Infinity) {
-    return (this._stats?.[id]?.[period] || []).reduce((s, r) => (r.t >= +from && r.t < +to ? s + r.v : s), 0);
-  }
-
-  _price({ price }) {
-    if (price == null || price === "") return null;
-    let n = Number(String(price).replace(",", "."));
-    if (Number.isNaN(n)) n = parseFloat(this._hass.states[price]?.state);
-    return Number.isFinite(n) ? n : null;
-  }
-
-  _total(period, from, to) {
-    let kwh = 0, cost = 0, priced = true;
-    for (const t of this._tariffs) {
-      const v = this._sum(t.id, period, from, to), p = this._price(t);
-      kwh += v;
-      if (p == null) priced = false; else cost += v * p;
-    }
-    return { kwh, cost: priced ? cost : null };
-  }
-
-  // Solar balance for a period. Without an export meter only production is known.
-  _solar(period, from, to) {
-    const c = this._config;
-    const made = this._sum(c.solar_energy, period, from, to);
-    if (!c.export_energy) return { made, sent: 0 };
-    const sent = Math.min(made, this._sum(c.export_energy, period, from, to));
-    const used = made - sent, grid = this._total(period, from, to);
-    const price = this._price({ price: c.export_price });
-    return {
-      made, sent, used,
-      share: !this._config.load_energy && this._tariffs.length && used + grid.kwh > 0 ? (used / (used + grid.kwh)) * 100 : null,
-      income: price == null ? null : sent * price,
-      // With several tariffs the hour of use decides the price, so savings are not guessed.
-      saved: this._tariffs.length === 1 && this._price(this._tariffs[0]) != null ? used * this._price(this._tariffs[0]) : null,
-    };
-  }
-
-  _num(id) {
-    const s = id && this._hass.states[id];
-    const v = s ? parseFloat(s.state) : NaN;
-    return Number.isFinite(v) ? { v, unit: s.attributes.unit_of_measurement || "" } : null;
-  }
-
-  _watts(id) {
-    const n = this._num(id);
-    return n && n.v * ({ mW: 0.001, kW: 1e3, MW: 1e6 }[n.unit] || 1);
-  }
-
-  // ---------- formatting ----------
-
-  get _lang() { return this._hass.locale?.language || this._hass.language || "en"; }
-  _f(v, digits = 1) {
-    return new Intl.NumberFormat(this._lang, { maximumFractionDigits: digits }).format(v);
-  }
-  _kwh(v) { return this._f(v, Math.abs(v) < 10 ? 2 : Math.abs(v) < 100 ? 1 : 0); }
-  _money(v) {
-    const cur = this._config.currency || this._hass.config?.currency || "EUR";
-    try {
-      return new Intl.NumberFormat(this._lang, { style: "currency", currency: cur, currencyDisplay: "narrowSymbol" }).format(v);
-    } catch (_) {
-      return `${this._f(v, 2)} ${cur}`;
-    }
-  }
-  _power(w) {
-    return Math.abs(w) >= 1000 ? [this._f(w / 1000, 2), "kW"] : [this._f(w, 0), "W"];
-  }
-  _date(t, opts) { return new Intl.DateTimeFormat(this._lang, opts).format(t); }
 
   // ---------- rendering ----------
 
   _build() {
-    this.shadowRoot.innerHTML = `<style>${CSS}</style><ha-card>
+    this.shadowRoot.innerHTML = `<style>${BASE_CSS}</style><ha-card>
       <div id="live"></div><div id="totals"></div><div id="chart-use"></div>
       <div class="solar"><div id="solar"></div><div id="chart-solar"></div></div>
       <div id="battery"></div><div id="inverter"></div></ha-card>`;
@@ -483,9 +614,7 @@ class EnergyMeterCard extends HTMLElement {
         this._el(`chart-${chart}`).querySelector(range ? `[data-range=${range}]` : "[data-table]")?.focus();
         return;
       }
-      const entityId = e.target.closest("[data-entity]")?.dataset.entity;
-      if (entityId)
-        this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true }));
+      this._moreInfo(e);
     });
     const show = (e) => this._tip(e.target.closest?.(".col"));
     root.addEventListener("pointerover", show);
@@ -506,17 +635,6 @@ class EnergyMeterCard extends HTMLElement {
   get _solarOnly() {
     const c = this._config;
     return !!(c.solar_energy || c.solar_power) && !this._tariffs.length && !c.power && !c.load_power && !c.load_energy;
-  }
-
-  _cell(id, digits) {
-    const n = this._num(id);
-    return n ? `${this._f(n.v, digits)} ${esc(n.unit)}` : "–";
-  }
-
-  // Watts into the battery: positive when charging.
-  _batteryWatts() {
-    const w = this._watts(this._config.battery_power);
-    return w == null ? null : this._config.battery_invert ? -w : w;
   }
 
   _periods() {
@@ -569,11 +687,6 @@ class EnergyMeterCard extends HTMLElement {
     el.innerHTML = html;
   }
 
-  _values(list) {
-    return `<div class="values">${list.map(([k, n, d]) =>
-      `<div data-entity="${esc(this._config[k])}"><span class="muted">${n}</span><b>${this._cell(this._config[k], d)}</b></div>`).join("")}</div>`;
-  }
-
   _renderInverter() {
     const c = this._config, el = this._el("inverter");
     const list = [["load_percent", "Load", 0], ["output_voltage", "Output voltage", 1], ["inverter_temperature", "Temperature", 0],
@@ -587,14 +700,6 @@ class EnergyMeterCard extends HTMLElement {
       c.inverter_mode ? `<span class="muted" data-entity="${esc(c.inverter_mode)}">${off ? "Not connected" : `Mode: ${esc(mode)}`}</span>` : ""}</div>
       ${list.length ? this._values(list) : ""}${alerts.map(([k, n]) =>
         `<div class="note alert" data-entity="${esc(c[k])}">${n}: ${this._f(this._num(c[k]).v, 0)}</div>`).join("")}`;
-  }
-
-  _bar(watts, limit, cls, overText) {
-    const max = Number(limit) * 1000;
-    if (!(max > 0) || watts == null) return "";
-    const pct = (watts / max) * 100;
-    return `<div class="load ${cls}${overText && pct > 100 ? " over" : ""}"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div>
-      <div class="muted">${overText && pct > 100 ? overText : ""}${this._f(pct, 0)}% of ${this._f(max / 1000)} kW</div>`;
   }
 
   _renderLive() {
@@ -693,12 +798,6 @@ class EnergyMeterCard extends HTMLElement {
   _tile(name, kwh, money, sub) {
     return `<div><span class="muted">${name}</span><b>${kwh != null ? `${this._kwh(kwh)} <small>kWh</small>` : "–"}</b>
       ${money != null ? `<div>${this._money(money)}</div>` : ""}<div class="muted">${sub}</div></div>`;
-  }
-
-  _noHistory(ids) {
-    const empty = ids.filter((id) => !this._stats[id]?.month.length);
-    return empty.length
-      ? `<div class="note">No history for ${empty.map(esc).join(", ")}. The sensor needs state_class total_increasing (or total) and unit kWh.</div>` : "";
   }
 
   _renderSolar() {
@@ -815,13 +914,396 @@ class EnergyMeterCard extends HTMLElement {
   }
 }
 
-if (!customElements.get("energy-meter-card")) {
-  customElements.define("energy-meter-card", EnergyMeterCard);
-  window.customCards = window.customCards || [];
-  window.customCards.push({
-    type: "energy-meter-card",
-    name: "Energy Meter Card",
-    description: "Grid, solar, battery and inverter: live values, cost and history",
-  });
-  console.info(`energy-meter-card ${VERSION}`);
+// ---------- shared pieces of the smaller cards ----------
+
+const CARD_CSS = `
+ha-card { height:100%; box-sizing:border-box; }
+ha-icon { --mdc-icon-size:20px; }
+.tile { flex:none; display:grid; place-items:center; width:36px; height:36px; border-radius:10px;
+  color:var(--c,var(--ink2)); background:color-mix(in srgb,var(--c,var(--ink2)) 14%,transparent); }
+.top { display:flex; align-items:center; gap:10px; min-width:0; }
+.top .title { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.chip { font-size:12px; padding:3px 8px; border-radius:8px; color:var(--ink2); background:color-mix(in srgb,var(--ink2) 12%,transparent); }
+.chip.warn { color:var(--warn); }
+.flow { display:grid; grid-template-columns:minmax(120px,auto) minmax(32px,1fr) auto; align-items:center; margin-top:12px; }
+.src { display:flex; align-items:center; gap:10px; height:76px; }
+.src b,.home b { display:block; font-size:17px; font-weight:500; white-space:nowrap; }
+.src .muted { display:block; white-space:nowrap; }
+.flow svg.lines { display:block; width:100%; }
+.lines path { fill:none; stroke-width:2; vector-effect:non-scaling-stroke; stroke:var(--line); }
+.lines path.run { stroke:var(--c); stroke-width:4; stroke-linecap:round; stroke-dasharray:.1 14; animation:run var(--t,3s) linear infinite; }
+.lines path.back { animation-direction:reverse; }
+.still path.run { animation:none; }
+@keyframes run { from { stroke-dashoffset:56.4; } to { stroke-dashoffset:0; } }
+@media (prefers-reduced-motion:reduce) { .lines path.run { animation:none; } }
+.home { text-align:center; }
+.ring { position:relative; display:inline-block; vertical-align:top; }
+.ring svg { display:block; width:100%; height:100%; transform:rotate(-90deg); }
+.ring circle { fill:none; stroke:var(--line); }
+.ring .mid { position:absolute; inset:0; display:grid; place-content:center; justify-items:center; text-align:center; line-height:1.25; }
+.big { font-size:28px; line-height:1.2; font-weight:500; white-space:nowrap; }
+.big small { font-size:14px; font-weight:400; color:var(--ink2); }
+.counter .title { white-space:normal; font-size:15px; line-height:1.25; }
+.counter .big { margin-top:12px; }
+.spark { display:flex; align-items:flex-end; gap:2px; height:40px; margin:12px 0 8px; border-bottom:1px solid var(--line); }
+.spark i { flex:1; min-width:0; border-radius:2px 2px 0 0; background:var(--c); opacity:.4; }
+.spark i.now { opacity:1; }
+.gauge { display:flex; flex-direction:column; align-items:center; gap:8px; text-align:center; }
+.gauge .ring { width:100%; max-width:148px; aspect-ratio:1; }
+.gauge .title { font-size:14px; }
+.keys { display:grid; grid-template-columns:auto auto auto; gap:4px 12px; font-size:12px; color:var(--ink2); text-align:left; }
+.keys b { color:var(--ink); font-weight:500; text-align:right; }
+.group { margin-top:16px; }
+.group h3 { display:flex; align-items:center; gap:10px; margin:0 0 4px; font-size:14px; font-weight:500; }
+.row { display:flex; align-items:center; gap:12px; min-height:38px; border-top:1px solid var(--line); font-size:14px; }
+.row:first-child { border-top:0; }
+.row ha-icon { color:var(--ink2); }
+.row span { flex:1; min-width:0; }
+.row b { font-weight:500; text-align:right; font-variant-numeric:tabular-nums; }
+.row meter-bar { flex:none; width:56px; height:5px; border-radius:3px; overflow:hidden; background:var(--line); }
+meter-bar i { display:block; height:100%; background:var(--c,var(--bat)); }
+.cells { display:grid; grid-template-columns:repeat(auto-fill,minmax(104px,1fr)); gap:8px; margin-top:8px; }
+.cells > div { padding:10px; border-radius:10px; background:color-mix(in srgb,var(--ink2) 9%,transparent); min-width:0; }
+.cells b { display:block; margin-top:2px; font-size:16px; font-weight:500; overflow-wrap:anywhere; }
+.tabs { display:flex; flex-wrap:wrap; gap:4px; margin-top:12px; }
+`;
+
+const COLORS = { solar: "var(--sun)", battery: "var(--bat)", grid: "var(--grid)", home: "var(--ink2)", inverter: "var(--ink2)", today: "var(--ink2)" };
+const ICONS = { solar: "mdi:solar-power-variant", battery: "mdi:battery", grid: "mdi:transmission-tower", home: "mdi:home-lightning-bolt-outline", inverter: "mdi:sine-wave", today: "mdi:calendar-today" };
+const PERIODS = { today: "Today", month: "This month", year: "This year", total: "All time" };
+const select = (name, options, multiple) => ({
+  name, selector: { select: { mode: multiple ? "list" : "dropdown", ...(multiple ? { multiple: true } : {}),
+    options: Object.entries(options).map(([value, label]) => ({ value, label })) } },
+});
+const DEVICE = { name: "device", selector: { device: { filter: [{ integration: "eybond_local" }] } } };
+const section = (title, icon, schema) => ({ type: "expandable", name: title, title, icon, flatten: true, schema });
+const NEW_LABELS = {
+  metric: "What to show", entity: "Or choose any sensor", period: "Period", icon: "Icon", offset: "Add to the total (kWh)",
+  hide_chart: "Hide small chart", hide_motion: "Turn off moving dots", params: "Values under the diagram",
+  min: "Value at 0%", max: "Value at 100%", low: "Warn below (%)", high: "Warn above (%)",
+  presets: "Ready-made groups from the inverter", groups: "Your own groups", view: "Layout", price: "Price per kWh (number or entity id)",
+};
+const NEW_HELP = {
+  device: "The card finds the sensors by itself.", entity: "Replaces the choice above.",
+  offset: "Use it to match the number on your real meter.", price: "Shows the cost. Type a number, for example 6.5, or a sensor such as sensor.price",
+  params: "Pick any sensors, in the order you want.",
+};
+const form = (schema) => ({
+  schema, computeLabel: (s) => NEW_LABELS[s.name] || LABELS[s.name], computeHelper: (s) => NEW_HELP[s.name],
+});
+
+// A ring made of parts: [{ share: 0..1, color }].
+function ring(parts, width, inside) {
+  const r = 50 - width / 2, len = 2 * Math.PI * r;
+  const shown = parts.filter((p) => p.share > 0.002), gap = shown.length > 1 ? 1.5 : 0;
+  let at = 0;
+  return `<div class="ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="${r}" stroke-width="${width}"/>${shown.map((p) => {
+    const arc = Math.max(0.5, p.share * len - gap), from = at;
+    at += p.share * len;
+    return `<circle cx="50" cy="50" r="${r}" stroke-width="${width}" style="stroke:${p.color}" stroke-dasharray="${arc} ${len}" stroke-dashoffset="${-from}"/>`;
+  }).join("")}</svg><div class="mid">${inside}</div></div>`;
 }
+
+class SmallCard extends EnergyBase {
+  _tile2(kind, icon) {
+    return `<span class="tile" style="--c:${COLORS[kind] || COLORS.home}"><ha-icon icon="${esc(icon || ICONS[kind] || "mdi:counter")}"></ha-icon></span>`;
+  }
+
+  // Name without the device name in front of it.
+  _name(id) {
+    const s = this._hass.states[id], full = s?.attributes.friendly_name || id;
+    const d = this._hass.devices?.[this._hass.entities?.[id]?.device_id], dev = d?.name_by_user || d?.name;
+    const name = dev && full.startsWith(`${dev} `) ? full.slice(dev.length + 1) : full;
+    return name.replace(/^Estimated (.+) Today$/, "$1 Today");
+  }
+
+  _state(id) {
+    const s = this._hass.states[id];
+    if (!s || ["unknown", "unavailable"].includes(s.state)) return "–";
+    const n = this._num(id);
+    if (!n || !/^-?[\d.]+(e-?\d+)?$/i.test(s.state)) return esc(this._hass.formatEntityState?.(s) || s.state);
+    if (s.attributes.device_class === "power") return this._power(this._watts(id)).join(" ");
+    return `${n.unit === "kWh" ? this._kwh(n.v) : this._f(n.v, Math.abs(n.v) >= 1000 ? 0 : 1 + (n.unit === "Hz"))} ${esc(n.unit)}`;
+  }
+
+  _rows(ids) {
+    return ids.map((id) => {
+      const s = this._hass.states[id], n = this._num(id);
+      const icon = s?.attributes.icon || { power: "mdi:flash", energy: "mdi:counter", voltage: "mdi:sine-wave", current: "mdi:current-ac", temperature: "mdi:thermometer", battery: "mdi:battery", frequency: "mdi:pulse" }[s?.attributes.device_class] || "mdi:information-outline";
+      return `<div class="row" data-entity="${esc(id)}"><ha-icon icon="${esc(icon)}"></ha-icon><span>${esc(this._name(id))}</span>${
+        n?.unit === "%" ? `<meter-bar><i style="width:${Math.max(0, Math.min(100, n.v))}%"></i></meter-bar>` : ""}<b>${this._state(id)}</b></div>`;
+    }).join("");
+  }
+
+  _range(period) {
+    const n = new Date(), [y, m, d] = [n.getFullYear(), n.getMonth(), n.getDate()];
+    return {
+      today: ["hour", new Date(y, m, d), new Date(y, m, d - 1), 24, (i) => new Date(y, m, d, i), n.getHours(), "Yesterday"],
+      month: ["day", new Date(y, m, 1), new Date(y, m - 1, 1), new Date(y, m + 1, 0).getDate(), (i) => new Date(y, m, 1 + i), d - 1, "Last month"],
+      year: ["month", new Date(y, 0, 1), null, 12, (i) => new Date(y, i, 1), m, ""],
+      total: ["month", new Date(2015, 0, 1), null, 12, (i) => new Date(y, m - 11 + i, 1), 11, ""],
+    }[period] || this._range("today");
+  }
+
+  _empty() { return `<div class="note">Choose your inverter or a sensor in the card settings.</div>`; }
+}
+
+// ---------- power flow ----------
+
+class EnergyFlowCard extends SmallCard {
+  static getStubConfig(hass) { return { title: "Power flow", device: findInverter(hass) || "" }; }
+
+  static getConfigForm() {
+    return form([
+      text("title"), DEVICE,
+      { name: "params", selector: { entity: { multiple: true, filter: { domain: "sensor" } } } },
+      section("Sensors", "mdi:tune", [
+        sensor("load_power", "power"), sensor("solar_power", "power"), sensor("battery_power", "power"), flag("battery_invert"),
+        sensor("battery_level", "battery"), sensor("power", "power"), flag("grid_invert"),
+        sensor("load_energy", "energy"), sensor("solar_energy", "energy"),
+      ]),
+      section("Display", "mdi:eye", [flag("hide_solar"), flag("hide_battery"), flag("hide_motion")]),
+    ]);
+  }
+
+  getCardSize() { return 6; }
+  getGridOptions() { return { columns: 12, min_columns: 6 }; }
+  _watched(c) { return [...super._watched(c), ...(c.params || [])]; }
+  _statIds() { return [this._config.load_energy, this._config.solar_energy, this._config.energy]; }
+
+  _render() {
+    const c = this._config, el = this._el("root");
+    const solar = this._watts(c.solar_power), battery = this._batteryWatts();
+    let grid = this._watts(c.power);
+    if (grid != null && c.grid_invert) grid = -grid;
+    const home = this._watts(c.load_power);
+    const today = (id) => id && this._stats ? `${this._kwh(this._sum(id, ...this._range("today").slice(0, 2)))} kWh today` : "";
+    const word = (w, plus, minus) => (w == null ? "No data" : Math.abs(w) < 10 ? "Idle" : w > 0 ? plus : minus);
+    const level = this._num(c.battery_level);
+    // flow: watts towards the home (positive) or away from it (negative)
+    const nodes = [
+      c.solar_power && { kind: "solar", id: c.solar_power, name: "Solar", w: solar, flow: Math.max(0, solar || 0), sub: today(c.solar_energy) || word(solar, "Producing", "Idle") },
+      c.battery_power && { kind: "battery", id: c.battery_power, name: `Battery${level ? ` ${this._f(level.v, 0)}%` : ""}`, w: battery, flow: -(battery || 0), sub: word(battery, "Charging", "Discharging"),
+        icon: level ? `mdi:battery${level.v >= 95 ? "" : level.v < 10 ? "-outline" : `-${Math.floor(level.v / 10) * 10}`}` : "" },
+      c.power && { kind: "grid", id: c.power, name: "Grid", w: grid, flow: grid || 0, sub: word(grid, "Importing", "Exporting") },
+    ].filter(Boolean);
+    if (!nodes.length && !c.load_power) { el.innerHTML = this._empty(); return; }
+
+    // Home is covered by solar first, then the battery, then the grid.
+    let left = home || 0;
+    const shares = nodes.map((n) => {
+      const part = Math.min(left, Math.max(0, n.flow));
+      left -= part;
+      return { share: home > 0 ? part / home : 0, color: COLORS[n.kind] };
+    });
+    const h = 76, H = nodes.length * h;
+    const path = (i) => { const y = h * (i + 0.5); return `M0,${y} C55,${y} 45,${H / 2} 100,${H / 2}`; };
+    const speed = (w) => Math.max(1.6, 5 - Math.abs(w) / 1200).toFixed(1);
+    const mode = this._hass.states[c.inverter_mode]?.state, warn = (this._num(c.fault_count)?.v || 0) + (this._num(c.warning_count)?.v || 0);
+    const chip = warn > 0 ? `<span class="chip warn" data-entity="${esc(this._num(c.fault_count)?.v > 0 ? c.fault_count : c.warning_count)}">Warnings: ${warn}</span>`
+      : mode ? `<span class="chip" data-entity="${esc(c.inverter_mode)}">${["unavailable", "unknown"].includes(mode) ? "Not connected" : esc(mode)}</span>` : "";
+    const html = `<div class="top"><span class="title">${esc(c.title || "Power flow")}</span>${chip}</div>
+      <div class="flow ${c.hide_motion ? "still" : ""}"><div>${nodes.map((n) => `<div class="src" data-entity="${esc(n.id)}">${this._tile2(n.kind, n.icon)}
+        <div><span class="muted">${n.name}</span><b>${n.w == null ? "–" : this._power(Math.abs(n.w)).join(" ")}</b><span class="muted">${n.sub}</span></div></div>`).join("")}</div>
+      <svg class="lines" height="${H}" viewBox="0 0 100 ${H || 1}" preserveAspectRatio="none" aria-hidden="true">${
+        nodes.map((_, i) => `<path d="${path(i)}"/>`).join("")}${
+        nodes.map((n, i) => (Math.abs(n.flow) >= 10 ? `<path class="run ${n.flow < 0 ? "back" : ""}" d="${path(i)}" style="--c:${COLORS[n.kind]};--t:${speed(n.flow)}s"/>` : "")).join("")}</svg>
+      <div class="home" data-entity="${esc(c.load_power)}" style="--ring:120px">${ring(shares, 9, `<ha-icon icon="${ICONS.home}"></ha-icon><b>${home == null ? "–" : this._power(home).join(" ")}</b><span class="muted">Home</span>`)}
+        <div class="muted" style="margin-top:6px">${today(c.load_energy)}</div></div></div>
+      ${c.params?.length ? `<div style="margin-top:12px">${this._rows(c.params)}</div>` : ""}`;
+    if (html !== this._html || !el.firstChild) el.innerHTML = this._html = html;
+    const box = el.querySelector(".home .ring");
+    if (box) box.style.cssText = "width:120px;height:120px";
+  }
+}
+
+// ---------- counter ----------
+
+const COUNTERS = {
+  home: ["load_energy", "Home use", "home"], grid: ["energy", "From the grid", "grid"], solar: ["solar_energy", "Solar produced", "solar"],
+  export: ["export_energy", "Sent to the grid", "grid"], charge: ["battery_charge_energy", "Into the battery", "battery"], discharge: ["battery_discharge_energy", "Out of the battery", "battery"],
+};
+
+class EnergyCounterCard extends SmallCard {
+  constructor() { super(); this._allTime = true; }
+  static getStubConfig(hass) { return { device: findInverter(hass) || "", metric: "solar", period: "today" }; }
+
+  static getConfigForm() {
+    return form([
+      DEVICE, select("metric", Object.fromEntries(Object.entries(COUNTERS).map(([k, v]) => [k, v[1]]))),
+      sensor("entity", "energy"), select("period", PERIODS), text("title"),
+      { name: "icon", selector: { icon: {} } },
+      section("Cost and total", "mdi:cash", [text("price"), text("currency"), { name: "offset", selector: { number: { step: 0.1, mode: "box", unit_of_measurement: "kWh" } } }]),
+      flag("hide_chart"),
+    ]);
+  }
+
+  get _id() { return this._config.entity || this._config[(COUNTERS[this._config.metric] || COUNTERS.home)[0]]; }
+  _statIds() { return [this._id]; }
+  getCardSize() { return 3; }
+  getGridOptions() { return { columns: 6, min_columns: 4 }; }
+
+  _render() {
+    const c = this._config, el = this._el("root"), id = this._id;
+    if (!id) { el.innerHTML = this._empty(); return; }
+    const [, label, kind] = COUNTERS[c.metric] || COUNTERS.home, period = PERIODS[c.period] ? c.period : "today";
+    const [step, from, before, count, at, now, beforeName] = this._range(period);
+    let kwh = this._stats ? this._sum(id, step, from) : null;
+    const s = this._hass.states[id], live = this._num(id);
+    if (period === "total") {
+      // A lifetime counter already knows its total; a daily one is added up from history.
+      const restarts = s?.attributes.cycle || /[._](today|daily)(_\d+)?$/.test(id);
+      if (!restarts && live) kwh = live.v * ({ Wh: 0.001, MWh: 1000 }[live.unit] || 1);
+      if (kwh != null) kwh += Number(c.offset) || 0;
+    }
+    const price = this._price(c), color = COLORS[c.entity ? "home" : kind];
+    let bars = "";
+    if (!c.hide_chart && this._stats) {
+      const v = Array.from({ length: count }, (_, i) => this._sum(id, step, at(i), at(i + 1))), top = Math.max(...v);
+      if (top > 0) bars = `<div class="spark" style="--c:${color}" role="img" aria-label="Chart by ${step}">${v.map((x, i) =>
+        `<i class="${i === now ? "now" : ""}" title="${esc(this._date(at(i), step === "hour" ? { hour: "2-digit", minute: "2-digit" } : step === "day" ? { day: "numeric", month: "short" } : { month: "long", year: "numeric" }))}: ${this._kwh(x)} kWh" style="height:${x > 0 ? Math.max(4, (x / top) * 100) : 0}%"></i>`).join("")}</div>`;
+    }
+    const foot = before && this._stats ? `${beforeName} ${this._kwh(this._sum(id, step, before, from))} kWh` : "";
+    el.innerHTML = `<div class="counter" data-entity="${esc(id)}"><div class="top">${this._tile2(c.entity ? "home" : kind, c.icon || (c.entity ? "mdi:counter" : ""))}
+        <div style="min-width:0"><div class="title">${esc(c.title || (c.entity ? this._name(id) : label))}</div><div class="muted">${PERIODS[period]}</div></div></div>
+      <div class="big">${kwh == null ? "–" : this._kwh(kwh)} <small>kWh</small></div>${price != null && kwh != null ? `<div>${this._money(kwh * price)}</div>` : ""}
+      ${bars}<div class="muted">${foot}</div>${this._stats ? this._noHistory([id]) : this._error ? `<div class="note">Could not load history: ${esc(this._error)}</div>` : ""}</div>`;
+  }
+}
+
+// ---------- percentage ring ----------
+
+const GAUGES = {
+  battery: ["Battery level", "battery"], load: ["Inverter load", "home"], independent: ["Covered without the grid", "battery"],
+  self_used: ["Solar used at home", "solar"], sources: ["Home energy sources", "home"],
+};
+
+class EnergyGaugeCard extends SmallCard {
+  constructor() { super(); this._allTime = false; }
+  static getStubConfig(hass) { return { device: findInverter(hass) || "", metric: "battery" }; }
+
+  static getConfigForm() {
+    return form([
+      DEVICE, select("metric", Object.fromEntries(Object.entries(GAUGES).map(([k, v]) => [k, v[0]]))),
+      select("period", { today: "Today", month: "This month", year: "This year" }), any("entity"), text("title"),
+      section("Scale and warnings", "mdi:gauge", ["min", "max", "low", "high"].map((name) => ({ name, selector: { number: { step: "any", mode: "box" } } }))),
+    ]);
+  }
+
+  getCardSize() { return 4; }
+  getGridOptions() { return { columns: 6, min_columns: 3 }; }
+  _statIds() {
+    const c = this._config;
+    if (c.entity) return [];
+    return { independent: [c.load_energy, c.energy], self_used: [c.solar_energy, c.export_energy], sources: [c.solar_to_home, c.battery_to_home, c.grid_to_home] }[c.metric] || [];
+  }
+
+  _render() {
+    const c = this._config, el = this._el("root"), metric = GAUGES[c.metric] ? c.metric : "battery";
+    const [label, kind] = GAUGES[metric], period = { month: 1, year: 1 }[c.period] ? c.period : "today";
+    const sum = (id) => (id && this._stats ? this._sum(id, ...this._range(period).slice(0, 2)) : null);
+    let pct = null, inside = "", sub = PERIODS[period], id = c.entity, title = label, extra = "", color = COLORS[kind];
+    if (!id && !c.device && !Object.keys(EYEBOND).some((k) => c[k])) { el.innerHTML = this._empty(); return; }
+    if (metric === "sources" && !id) {
+      const parts = [["Solar", c.solar_to_home, COLORS.solar], ["Battery", c.battery_to_home, COLORS.battery], ["Grid", c.grid_to_home, COLORS.grid]]
+        .filter((p) => p[1]).map(([name, x, col]) => ({ name, v: sum(x) || 0, color: col }));
+      const all = parts.reduce((a, p) => a + p.v, 0);
+      for (const p of parts) p.share = all > 0 ? p.v / all : 0;
+      extra = `<div class="keys">${parts.map((p) => `<span><i class="dot" style="background:${p.color}"></i>${p.name}</span><b>${this._f(p.share * 100, 0)}%</b><span>${this._kwh(p.v)} kWh</span>`).join("")}</div>`;
+      el.innerHTML = `<div class="gauge"><div class="title">${esc(c.title || label)}</div>${ring(parts, 10, `<span class="big">${this._stats ? this._kwh(all) : "–"}</span><span class="muted">kWh</span>`)}<div class="muted">${sub}</div>${extra}</div>`;
+      return;
+    }
+    if (id) {
+      const n = this._num(id), lo = Number(c.min) || 0, hi = c.max == null ? 100 : Number(c.max);
+      title = this._name(id); color = COLORS.grid;
+      if (n && hi !== lo) pct = ((n.v - lo) / (hi - lo)) * 100;
+      sub = n && n.unit !== "%" ? this._state(id) : "";
+    } else if (metric === "battery" || metric === "load") {
+      id = metric === "battery" ? c.battery_level : c.load_percent;
+      pct = this._num(id)?.v ?? null;
+      const w = metric === "battery" ? this._batteryWatts() : this._watts(c.load_power);
+      sub = w == null ? "" : metric === "load" ? this._power(w).join(" ") : Math.abs(w) < 10 ? "Idle" : `${w > 0 ? "Charging" : "Discharging"} ${this._power(Math.abs(w)).join(" ")}`;
+    } else {
+      const [whole, away] = (metric === "independent" ? [c.load_energy, c.energy] : [c.solar_energy, c.export_energy]).map(sum);
+      if (whole > 0 && away != null) pct = Math.max(0, 1 - away / whole) * 100;
+    }
+    const low = c.low ?? (metric === "battery" && !c.entity ? 20 : null), high = c.high ?? (metric === "load" && !c.entity ? 90 : null);
+    const bad = pct != null && ((low != null && pct < low) || (high != null && pct > high));
+    inside = `<span class="big">${pct == null ? "–" : this._f(pct, 0)}<small> %</small></span>${bad ? `<span class="muted" style="color:var(--warn)">${low != null && pct < low ? "Low" : "High"}</span>` : ""}`;
+    el.innerHTML = `<div class="gauge" ${id ? `data-entity="${esc(id)}"` : ""}><div class="title">${esc(c.title || title)}</div>
+      ${ring([{ share: Math.max(0, Math.min(1, (pct || 0) / 100)), color: bad ? "var(--warn)" : color }], 10, inside)}<div class="muted">${sub}</div></div>`;
+  }
+}
+
+// ---------- parameter groups ----------
+
+const PRESETS = {
+  solar: ["Solar", ["pv_power"], ["pv1_power"], ["pv1_voltage"], ["pv1_current"], ["pv2_power"], ["pv2_voltage"], ["pv2_current"], ["pv_charging_power"]],
+  battery: ["Battery", ["battery_percent"], ["battery_power", "battery_average_power"], ["battery_voltage"], ["battery_current", "battery_average_current"]],
+  grid: ["Grid", ["grid_power"], ["grid_voltage"], ["grid_frequency"]],
+  home: ["Home", ["output_power", "load_power"], ["load_percent"], ["output_voltage"], ["output_current"], ["output_frequency"]],
+  inverter: ["Inverter", ["operating_mode"], ["inverter_temperature"], ["dcdc_temperature"], ["fault_count", "active_fault_count"], ["warning_count", "active_warning_count"]],
+  today: ["Energy today", daily("load"), daily("pv"), daily("grid_import"), daily("grid_export"), daily("battery_charge"), daily("battery_discharge")],
+};
+
+class EnergyGroupCard extends SmallCard {
+  static getStubConfig(hass) { return { title: "Parameters", device: findInverter(hass) || "", presets: ["battery", "grid"], view: "list" }; }
+
+  static getConfigForm() {
+    return form([
+      text("title"), select("view", { list: "List", tiles: "Tiles", tabs: "Tabs, one group at a time" }), DEVICE,
+      select("presets", Object.fromEntries(Object.entries(PRESETS).map(([k, v]) => [k, v[0]])), true),
+      { name: "groups", selector: { object: { multiple: true, label_field: "name", fields: {
+        name: { label: "Group name", required: true, selector: { text: {} } },
+        icon: { label: "Icon", selector: { icon: {} } },
+        entities: { label: "Sensors", selector: { entity: { multiple: true } } },
+      } } } },
+    ]);
+  }
+
+  setConfig(config) {
+    if (config?.groups && !Array.isArray(config.groups)) throw new Error("groups must be a list");
+    super.setConfig(config);
+  }
+
+  getCardSize() { return 6; }
+  getGridOptions() { return { columns: 12, min_columns: 6 }; }
+
+  _groups(c = this._config) {
+    const find = c.device && this._hass ? finder(this._hass, c.device) : () => undefined;
+    return [
+      ...(c.presets || []).filter((k) => PRESETS[k]).map((k) => ({ name: PRESETS[k][0], kind: k, ids: PRESETS[k].slice(1).map(find).filter(Boolean) })),
+      ...(c.groups || []).filter(Boolean).map((g) => ({ name: g.name || "Group", kind: "home", icon: g.icon || "mdi:format-list-bulleted", ids: [g.entities || []].flat() })),
+    ];
+  }
+
+  _watched(c) { return this._groups(c).flatMap((g) => g.ids); }
+  _refind() { this._apply(this._resolve()); }
+
+  _render() {
+    const c = this._config, el = this._el("root"), groups = this._groups().filter((g) => g.ids.length);
+    const head = c.title ? `<div class="title">${esc(c.title)}</div>` : "";
+    if (!groups.length) { el.innerHTML = head + `<div class="note">Choose an inverter and ready-made groups, or add your own groups in the card settings.</div>`; return; }
+    const tab = Math.min(this._tab || 0, groups.length - 1), tabs = c.view === "tabs";
+    const body = (g) => c.view === "tiles"
+      ? `<div class="cells">${g.ids.map((id) => `<div data-entity="${esc(id)}"><span class="muted">${esc(this._name(id))}</span><b>${this._state(id)}</b></div>`).join("")}</div>`
+      : `<div>${this._rows(g.ids)}</div>`;
+    el.innerHTML = head + (tabs
+      ? `<div class="tabs">${groups.map((g, i) => `<button data-tab="${i}" aria-pressed="${i === tab}">${esc(g.name)}</button>`).join("")}</div><div style="margin-top:8px">${body(groups[tab])}</div>`
+      : groups.map((g) => `<div class="group"><h3>${this._tile2(g.kind, g.icon)}${esc(g.name)}</h3>${body(g)}</div>`).join(""));
+  }
+}
+
+for (const [type, cls, name, description] of [
+  ["energy-meter-card", EnergyMeterCard, "Energy Meter Card", "Everything in one card: grid, solar, battery, inverter, cost and history"],
+  ["energy-flow-card", EnergyFlowCard, "Energy Flow Card", "Live power between solar, battery, grid and home"],
+  ["energy-counter-card", EnergyCounterCard, "Energy Counter Card", "One energy counter for a day, month, year or all time"],
+  ["energy-gauge-card", EnergyGaugeCard, "Energy Percent Card", "Battery, load or solar share as a percentage ring"],
+  ["energy-group-card", EnergyGroupCard, "Energy Group Card", "Your parameters, grouped the way you like"],
+]) {
+  if (customElements.get(type)) continue;
+  customElements.define(type, cls);
+  window.customCards = window.customCards || [];
+  window.customCards.push({ type, name, description, preview: true });
+}
+console.info(`energy-meter-card ${VERSION}`);
